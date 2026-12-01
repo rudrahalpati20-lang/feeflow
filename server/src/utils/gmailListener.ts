@@ -131,7 +131,15 @@ export async function startGmailListener() {
     });
 
     imapClient.on('close', () => {
-      console.log('[Gmail IMAP] Connection closed.');
+      console.log('[Gmail IMAP] Connection closed. Reconnecting in 5s...');
+      imapClient = null;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      setTimeout(() => {
+        startGmailListener().catch(console.error);
+      }, 5000);
     });
 
     await imapClient.connect();
