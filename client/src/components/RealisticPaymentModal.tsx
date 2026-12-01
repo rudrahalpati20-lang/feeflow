@@ -334,17 +334,33 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
             {method === 'UPI' && (
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
                 <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm shrink-0 text-center">
-                    <QrCode className="w-28 h-28 text-slate-800 mx-auto" />
-                    <span className="text-[10px] text-slate-500 font-mono mt-1 block">
+                  <button
+                    type="button"
+                    onClick={() => handlePay()}
+                    title="Click to simulate QR Scan & Instant Demo Payment"
+                    className="bg-white p-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:shadow-md transition-all shrink-0 text-center group cursor-pointer"
+                  >
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
+                        `feeflow://demo-pay?roll=${student.rollNumber || 'STUDENT'}&amount=${amount || 0}`
+                      )}`}
+                      alt="Demo FeeFlow QR Code"
+                      className="w-28 h-28 mx-auto rounded-lg"
+                    />
+                    <span className="text-[10px] font-bold text-emerald-700 group-hover:text-emerald-800 mt-1.5 block">
+                      Click QR to Simulate Scan
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono block">
                       Expires in {formatTimer(upiTimer)}
                     </span>
-                  </div>
+                  </button>
 
                   <div className="space-y-2 text-xs flex-1 w-full">
                     <div>
-                      <span className="font-semibold text-slate-800 block mb-1">Scan via any UPI Application:</span>
-                      <div className="flex gap-2">
+                      <span className="font-semibold text-slate-800 block mb-1">
+                        Demo QR Scan-to-Pay (No Real Money):
+                      </span>
+                      <div className="flex flex-wrap gap-2">
                         {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
                           <span
                             key={app}
@@ -355,6 +371,15 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                         ))}
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handlePay()}
+                      className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>Simulate QR Scan &amp; Pay ₹{Number(amount || 0).toLocaleString('en-IN')}</span>
+                    </button>
 
                     <div className="pt-2">
                       <label className="text-[11px] text-slate-500 font-medium block mb-1">Or enter your UPI ID (VPA):</label>
