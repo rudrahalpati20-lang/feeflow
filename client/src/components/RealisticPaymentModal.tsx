@@ -336,7 +336,7 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <button
                     type="button"
-                    onClick={() => handlePay()}
+                    onClick={() => handleExecutePayment()}
                     title="Click to simulate QR Scan & Instant Demo Payment"
                     className="bg-white p-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:shadow-md transition-all shrink-0 text-center group cursor-pointer"
                   >
@@ -374,7 +374,7 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => handlePay()}
+                      onClick={() => handleExecutePayment()}
                       className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                     >
                       <QrCode className="w-3.5 h-3.5" />
