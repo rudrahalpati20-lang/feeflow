@@ -1,13 +1,14 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Calendar, Sparkles, Shield, User } from 'lucide-react';
+import { Calendar, Sparkles, Shield, User, Menu } from 'lucide-react';
 
 interface NavbarProps {
   title?: string;
   subtitle?: string;
+  onMenuClick?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ title = 'Overview', subtitle }) => {
+export const Navbar: React.FC<NavbarProps> = ({ title = 'Overview', subtitle, onMenuClick }) => {
   const { user } = useAuth();
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
@@ -17,10 +18,22 @@ export const Navbar: React.FC<NavbarProps> = ({ title = 'Overview', subtitle }) 
   });
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-20">
-      <div>
-        <h1 className="text-lg font-bold text-slate-900 tracking-tight">{title}</h1>
-        {subtitle && <p className="text-xs text-slate-500 font-medium">{subtitle}</p>}
+    <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        {onMenuClick && (
+          <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Open navigation menu"
+            className="md:hidden p-2 -ml-1 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">{title}</h1>
+          {subtitle && <p className="text-xs text-slate-500 font-medium truncate">{subtitle}</p>}
+        </div>
       </div>
 
       <div className="flex items-center gap-4">

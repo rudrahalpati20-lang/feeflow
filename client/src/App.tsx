@@ -49,6 +49,7 @@ const queryClient = new QueryClient({
 const ProtectedLayout: React.FC<{ allowedRole: 'ADMIN' | 'STUDENT' }> = ({ allowedRole }) => {
   const { user, isLoading } = useAuth();
   const location = useLocation();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
 
   if (isLoading) {
     return (
@@ -74,9 +75,9 @@ const ProtectedLayout: React.FC<{ allowedRole: 'ADMIN' | 'STUDENT' }> = ({ allow
 
   return (
     <div className="flex min-h-screen bg-slate-50 font-sans text-slate-900">
-      <Sidebar />
+      <Sidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Navbar title="CampusPay Academic ERP" />
+        <Navbar title="CampusPay Academic ERP" onMenuClick={() => setMobileSidebarOpen(true)} />
         <main className="flex-1 overflow-y-auto bg-slate-50">
           <Outlet />
         </main>
