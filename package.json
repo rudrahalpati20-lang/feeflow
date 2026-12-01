@@ -1,0 +1,22 @@
+{
+  "name": "feeflow",
+  "version": "1.0.0",
+  "description": "FeeFlow - Smart Fee Management System",
+  "private": true,
+  "scripts": {
+    "dev": "bunx concurrently \"bun run dev:server\" \"bun run dev:client\"",
+    "dev:server": "bun run --cwd server dev",
+    "dev:client": "bun run --cwd client dev",
+    "build": "bun run --cwd server build && bun run --cwd client build",
+    "start": "bun run --cwd server start",
+    "seed": "bun run --cwd server seed",
+    "test:e2e": "bunx playwright test",
+    "test:e2e:headed": "bunx playwright test --headed",
+    "test:e2e:ui": "bunx playwright test --ui",
+    "test:e2e:report": "bunx playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "concurrently": "^8.2.2"
+  }
+}

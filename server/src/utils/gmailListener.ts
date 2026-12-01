@@ -1,0 +1,166 @@
+import { ImapFlow } from 'imapflow';
+import { simpleParser } from 'mailparser';
+import * as Sentry from '@sentry/node';
+import { processInboundEmail } from '../routes/enquiries.js';
+
+let imapClient: ImapFlow | null = null;
+let pollTimer: NodeJS.Timeout | null = null;
+let isChecking = false;
+let minUid = 0;
+const processedMessageIds = new Set<string>();
+
+async function checkNewEmails(client: ImapFlow, userEmail: string) {
+  if (isChecking) return;
+  isChecking = true;
+
+  try {
+    const lock = await client.getMailboxLock('INBOX');
+    try {
+      if (minUid === 0) {
+        const status = await client.status('INBOX', { uidNext: true });
+        const nextVal = (status && typeof status === 'object' && 'uidNext' in status && status.uidNext) ? (status.uidNext as number) : 1;
+        // Check recent emails (last 30 UIDs) so emails sent from phone recently are picked up immediately!
+        minUid = Math.max(1, nextVal - 30);
+        console.log(`[Gmail IMAP] Initialized. Monitoring incoming emails with UID >= ${minUid}`);
+      }
+
+      const messages = await client.search({ uid: `${minUid}:*` }, { uid: true });
+      if (!messages || messages.length === 0) {
+        return;
+      }
+
+      for (const uid of messages) {
+        if (uid >= minUid) {
+          minUid = uid + 1;
+        }
+
+        try {
+          const downloadResult = await client.download(uid.toString(), undefined, { uid: true });
+          if (!downloadResult?.content) continue;
+
+          const parsed = await simpleParser(downloadResult.content);
+
+          const messageId = parsed.messageId || `${uid}`;
+          if (processedMessageIds.has(messageId)) {
+            continue;
+          }
+          processedMessageIds.add(messageId);
+
+          const rawFromEmail = parsed.from?.value[0]?.address?.toLowerCase().trim();
+          const replyToEmail = parsed.replyTo?.value?.[0]?.address?.toLowerCase().trim();
+          const fromEmail = replyToEmail || rawFromEmail;
+          const fromName =
+            parsed.replyTo?.value?.[0]?.name ||
+            parsed.from?.value[0]?.name ||
+            fromEmail ||
+            '';
+          const subject = parsed.subject || '(No Subject)';
+          const body = (parsed.text || parsed.html || '').toString().slice(0, 3000).replace(/<[^>]+>/g, '').trim();
+
+          if (!fromEmail) continue;
+
+          // Skip self-sent emails from the helpdesk address itself
+          if (rawFromEmail === userEmail.toLowerCase()) {
+            continue;
+          }
+
+          // Filter out automated system notifications
+          const isSystemEmail =
+            fromEmail.includes('getsentry.com') ||
+            fromEmail.includes('sentry.io') ||
+            fromEmail.includes('google.com') ||
+            fromEmail.includes('railway.app') ||
+            fromEmail.includes('no-reply') ||
+            fromEmail.includes('noreply') ||
+            subject.toLowerCase().includes('security alert');
+
+          if (isSystemEmail) {
+            continue;
+          }
+
+          console.log(`[Gmail IMAP] 📩 Inbound email from "${fromName}" <${fromEmail}>: "${subject}"`);
+
+          const ticket = await processInboundEmail({
+            rawFrom: `${fromName} <${fromEmail}>`,
+            subject,
+            messageBody: body,
+            source: 'MOBILE_GMAIL_IMAP',
+          });
+
+          await client.messageFlagsAdd(uid.toString(), ['\\Seen'], { uid: true });
+          console.log(`[Gmail IMAP] ✅ Created new ticket #${ticket.ticketNumber} for ${fromEmail}!`);
+        } catch (msgErr: any) {
+          Sentry.captureException(msgErr);
+          console.error(`[Gmail IMAP] Error parsing message UID ${uid}:`, msgErr.message);
+        }
+      }
+    } finally {
+      lock.release();
+    }
+  } catch (err: any) {
+    Sentry.captureException(err);
+    console.error('[Gmail IMAP] Check error:', err?.message || err);
+  } finally {
+    isChecking = false;
+  }
+}
+
+export async function startGmailListener() {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
+
+  if (!user || !pass) {
+    console.log('[Gmail IMAP] GMAIL_USER or GMAIL_APP_PASSWORD not set. Skipping Gmail listener.');
+    return;
+  }
+
+  try {
+    console.log(`[Gmail IMAP] Connecting to imap.gmail.com for ${user}...`);
+
+    imapClient = new ImapFlow({
+      host: 'imap.gmail.com',
+      port: 993,
+      secure: true,
+      auth: { user, pass },
+      logger: false,
+    });
+
+    imapClient.on('error', (err) => {
+      Sentry.captureException(err);
+      console.error('[Gmail IMAP] Error:', err.message);
+    });
+
+    imapClient.on('close', () => {
+      console.log('[Gmail IMAP] Connection closed.');
+    });
+
+    await imapClient.connect();
+    console.log(`[Gmail IMAP] ✅ Connected to Gmail! Listening for incoming emails on ${user}...`);
+
+    // Baseline initial check
+    await checkNewEmails(imapClient, user);
+
+    // Poll every 10 seconds for instant delivery from mobile
+    pollTimer = setInterval(() => {
+      if (imapClient && imapClient.usable) {
+        checkNewEmails(imapClient, user).catch(console.error);
+      }
+    }, 10000);
+  } catch (err: any) {
+    Sentry.captureException(err);
+    console.error('[Gmail IMAP] Connection failed:', err?.message || err);
+  }
+}
+
+export async function stopGmailListener() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (imapClient) {
+    try {
+      await imapClient.logout();
+    } catch {}
+    imapClient = null;
+  }
+}

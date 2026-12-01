@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+
+# Environment variables & secrets (NEVER commit real keys)
+.env
+*.env
+!.env.example
+**/.env
+!**/.env.example
+
+# SQLite databases
+*.db
+*.db-journal
+server/prisma/dev.db*
+
+# Playwright & test outputs
+test-results/
+playwright-report/
+blob-report/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

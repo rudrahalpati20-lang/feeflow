@@ -1,0 +1,23 @@
+services:
+  feeflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: feeflow:latest
+    container_name: feeflow-app
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    env_file:
+      - ./server/.env
+    environment:
+      - PORT=5001
+      - NODE_ENV=production
+      - DATABASE_URL=file:./prisma/dev.db
+      - BETTER_AUTH_URL=http://localhost:5001
+      - CLIENT_ORIGIN=http://localhost:5001
+    volumes:
+      - feeflow-data:/app/server/prisma
+
+volumes:
+  feeflow-data:

@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  passwordHash  String?
+  name          String
+  role          String    @default("STUDENT") // PRINCIPAL, STAFF, or STUDENT
+  studentId     String?   @unique
+  student       Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  staffId       String?   @unique
+  staff         Staff?    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  sessions      Session[]
+  accounts      Account[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id @default(uuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model Verification {
+  id         String    @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime? @default(now())
+  updatedAt  DateTime? @updatedAt
+}
+
+model Staff {
+  id           String                  @id @default(uuid())
+  employeeId   String                  @unique // e.g. "EMP-2024-01"
+  department   String                  // e.g. "Computer Applications"
+  phone        String
+  user         User?
+  assignments  StaffCourseAssignment[]
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+}
+
+model StaffCourseAssignment {
+  id         String   @id @default(uuid())
+  staffId    String
+  staff      Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  courseId   String
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+
+  @@unique([staffId, courseId])
+}
+
+model Course {
+  id                String                  @id @default(uuid())
+  code              String                  @unique // e.g. "BCA", "BBA", "BCOM", "BTECH-CSE", "MCA"
+  name              String                  // e.g. "Bachelor of Computer Applications"
+  department        String                  // e.g. "Department of Information Technology"
+  durationYears     Int                     @default(3)
+  totalSemesters    Int                     @default(6)
+  annualTuition     Float
+  semesterFee       Float
+  admissionFee      Float                   @default(5000)
+  examFeePerSem     Float                   @default(2000)
+  libraryFeePerSem  Float                   @default(1500)
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  students          Student[]
+  staffAssignments StaffCourseAssignment[]
+}
+
+model Student {
+  id               String            @id @default(uuid())
+  rollNumber       String            @unique // e.g. "BCA2024001"
+  admissionNumber  String            @unique // e.g. "ADM-2024-101"
+  firstName        String
+  lastName         String
+  email            String            @unique
+  phone            String
+  gender           String?
+  dateOfBirth      DateTime?
+  courseId         String
+  course           Course            @relation(fields: [courseId], references: [id])
+  currentSemester  Int               @default(1)
+  academicYear     String            @default("2024-2027")
+  guardianName     String
+  guardianPhone    String
+  guardianRelation String?           @default("Parent")
+  address          String?
+  status           String            @default("ACTIVE") // ACTIVE, INACTIVE, GRADUATED
+  totalAgreedFee   Float             @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  user             User?
+  installments     FeeInstallment[]
+  payments         Payment[]
+  receipts         Receipt[]
+  reminders        FeeReminder[]
+  emailLogs        EmailNotification[]
+  supportTickets   SupportTicket[]
+}
+
+model FeeInstallment {
+  id                String            @id @default(uuid())
+  studentId         String
+  student           Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  semesterNumber    Int               @default(1)
+  installmentNumber Int               @default(1)
+  title             String            // e.g. "Semester 1 - Tuition Fee (Installment 1)"
+  dueDate           DateTime
+  amount            Float
+  paidAmount        Float             @default(0)
+  remainingAmount   Float             // amount - paidAmount
+  lateFine          Float             @default(0)
+  status            String            @default("PENDING") // PAID, PARTIAL, PENDING, OVERDUE
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  payments          Payment[]
+}
+
+model Payment {
+  id                 String          @id @default(uuid())
+  studentId          String
+  student            Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  installmentId      String?
+  installment        FeeInstallment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+  amount             Float
+  paymentMethod      String          // RAZORPAY_ONLINE, UPI, CARD, NET_BANKING, CASH, BANK_TRANSFER
+  transactionRef     String?         // UPI UTR, Gateway Pay ID, Cheque No, Bank Ref
+  gatewayOrderId     String?
+  paymentDate        DateTime        @default(now())
+  status             String          @default("SUCCESS") // SUCCESS, PENDING, FAILED
+  recordedBy         String          @default("Student Online Checkout")
+  notes              String?
+  receipt            Receipt?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model Receipt {
+  id                      String    @id @default(uuid())
+  receiptNumber           String    @unique // e.g. "CP-REC-2026-0001"
+  paymentId               String    @unique
+  payment                 Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  studentId               String
+  student                 Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  amountPaid              Float
+  paymentMethod           String
+  transactionRef          String?
+  totalFeeAtPayment       Float
+  totalPaidAtPayment      Float
+  balanceRemaining        Float
+  issuedAt                DateTime  @default(now())
+  pdfGenerated            Boolean   @default(true)
+  notes                   String?
+}
+
+model FeeReminder {
+  id             String          @id @default(uuid())
+  studentId      String
+  student        Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  installmentId  String?
+  title          String
+  message        String
+  pendingAmount  Float
+  dueDate        DateTime
+  channel        String          @default("EMAIL") // EMAIL, SMS, WHATSAPP, PORTAL
+  status         String          @default("PENDING") // PENDING, SENT, DISMISSED
+  sentAt         DateTime?
+  createdAt      DateTime        @default(now())
+}
+
+model EmailNotification {
+  id             String    @id @default(uuid())
+  studentId      String?
+  student        Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recipientEmail String
+  subject        String
+  type           String    // PAYMENT_RECEIPT, FEE_REMINDER, AI_SUPPORT_AUTOREPLY, TICKET_NOTICE
+  status         String    @default("SENT") // SENT, FAILED, DELIVERED
+  sendgridMsgId  String?
+  hasAttachment  Boolean   @default(false)
+  contentPreview String?
+  sentAt         DateTime  @default(now())
+}
+
+model SupportTicket {
+  id             String    @id @default(uuid())
+  ticketNumber   String    @unique // e.g. "CP-TKT-2026-001"
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentQuery   String    // Raw question entered by student
+  aiPolishedQuery String   // Question cleaned & structured by AI
+  aiAutoReply    String    // Instant accurate answer generated by AI
+  category       String    @default("FEE_INQUIRY") // FEE_INQUIRY, PAYMENT_ISSUE, SCHOLARSHIP, RECEIPT
+  priority       String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  status         String    @default("AUTO_ANSWERED") // AUTO_ANSWERED, ESCALATED, RESOLVED
+  adminNotes     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
