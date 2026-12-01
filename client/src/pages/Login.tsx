@@ -26,6 +26,7 @@ export const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginFieldErrors, setLoginFieldErrors] = useState<{ identifier?: string; password?: string }>({});
 
   // Register form state
   const [regName, setRegName] = useState('');
@@ -38,6 +39,13 @@ export const Login: React.FC = () => {
   const [regLoading, setRegLoading] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
+  const [regFieldErrors, setRegFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    phone?: string;
+    courseId?: string;
+    password?: string;
+  }>({});
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -58,10 +66,28 @@ export const Login: React.FC = () => {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+
+    const cleanId = identifier.trim();
+    const errs: { identifier?: string; password?: string } = {};
+    if (!cleanId) {
+      errs.identifier = 'Please enter a valid email, roll number, or phone';
+    } else if (cleanId.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanId)) {
+      errs.identifier = 'Please enter a valid email address';
+    }
+    if (!password) {
+      errs.password = 'Password is required';
+    } else if (password.length < 6) {
+      errs.password = 'Password must be at least 6 characters';
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setLoginFieldErrors(errs);
+      return;
+    }
+    setLoginFieldErrors({});
     setLoginLoading(true);
 
     try {
-      const cleanId = identifier.trim();
       const res = await api.login({ identifier: cleanId, password });
       login(res.token, res.user);
 
@@ -81,6 +107,31 @@ export const Login: React.FC = () => {
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError(null);
+
+    const errs: { name?: string; email?: string; phone?: string; courseId?: string; password?: string } = {};
+    if (!regName.trim() || regName.trim().length < 2) {
+      errs.name = 'Full name is required (min 2 characters)';
+    }
+    if (!regEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail.trim())) {
+      errs.email = 'Please enter a valid email address';
+    }
+    if (regPhone.trim() && !/^[0-9+\-\s]{10,15}$/.test(regPhone.trim())) {
+      errs.phone = 'Enter a valid 10-digit phone number';
+    }
+    if (!regCourseId) {
+      errs.courseId = 'Please select a course';
+    }
+    if (!regPassword) {
+      errs.password = 'Password is required';
+    } else if (regPassword.length < 6) {
+      errs.password = 'Password must be at least 6 characters';
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setRegFieldErrors(errs);
+      return;
+    }
+    setRegFieldErrors({});
     setRegLoading(true);
 
     try {
@@ -176,7 +227,7 @@ export const Login: React.FC = () => {
 
           {/* ══════════ TAB 1: LOGIN FORM ══════════ */}
           {activeTab === 'login' && (
-            <form className="space-y-4" onSubmit={handleLoginSubmit}>
+            <form noValidate className="space-y-4" onSubmit={handleLoginSubmit}>
               {loginError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -194,13 +245,22 @@ export const Login: React.FC = () => {
                   </div>
                   <input
                     type="text"
-                    required
                     value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
+                    onChange={(e) => {
+                      setIdentifier(e.target.value);
+                      if (loginFieldErrors.identifier) setLoginFieldErrors((prev) => ({ ...prev, identifier: undefined }));
+                    }}
                     placeholder="e.g. name@campuspay.edu or BCA2024001"
-                    className="block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-colors"
+                    className={`block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white transition-colors ${
+                      loginFieldErrors.identifier
+                        ? 'border-rose-500 ring-1 ring-rose-500/40 focus:ring-2 focus:ring-rose-500'
+                        : 'border-slate-300 focus:ring-2 focus:ring-slate-900'
+                    }`}
                   />
                 </div>
+                {loginFieldErrors.identifier && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600">{loginFieldErrors.identifier}</p>
+                )}
               </div>
 
               <div>
@@ -213,13 +273,22 @@ export const Login: React.FC = () => {
                   </div>
                   <input
                     type="password"
-                    required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (loginFieldErrors.password) setLoginFieldErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
                     placeholder="Enter your password"
-                    className="block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-colors"
+                    className={`block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white transition-colors ${
+                      loginFieldErrors.password
+                        ? 'border-rose-500 ring-1 ring-rose-500/40 focus:ring-2 focus:ring-rose-500'
+                        : 'border-slate-300 focus:ring-2 focus:ring-slate-900'
+                    }`}
                   />
                 </div>
+                {loginFieldErrors.password && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600">{loginFieldErrors.password}</p>
+                )}
               </div>
 
               <button
@@ -251,7 +320,7 @@ export const Login: React.FC = () => {
 
           {/* ══════════ TAB 2: REGISTER FORM ══════════ */}
           {activeTab === 'register' && (
-            <form className="space-y-3.5" onSubmit={handleRegisterSubmit}>
+            <form noValidate className="space-y-3.5" onSubmit={handleRegisterSubmit}>
               {regError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -272,13 +341,18 @@ export const Login: React.FC = () => {
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="text"
-                    required
                     value={regName}
-                    onChange={(e) => setRegName(e.target.value)}
+                    onChange={(e) => {
+                      setRegName(e.target.value);
+                      if (regFieldErrors.name) setRegFieldErrors((p) => ({ ...p, name: undefined }));
+                    }}
                     placeholder="e.g. Rahul Sharma"
-                    className="block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-colors"
+                    className={`block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white transition-colors ${
+                      regFieldErrors.name ? 'border-rose-500 ring-1 ring-rose-500/40' : 'border-slate-300 focus:ring-2 focus:ring-slate-900'
+                    }`}
                   />
                 </div>
+                {regFieldErrors.name && <p className="mt-1 text-[11px] font-medium text-rose-600">{regFieldErrors.name}</p>}
               </div>
 
               <div>
@@ -287,13 +361,18 @@ export const Login: React.FC = () => {
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="email"
-                    required
                     value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
+                    onChange={(e) => {
+                      setRegEmail(e.target.value);
+                      if (regFieldErrors.email) setRegFieldErrors((p) => ({ ...p, email: undefined }));
+                    }}
                     placeholder="e.g. rahul.sharma@gmail.com"
-                    className="block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-colors"
+                    className={`block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white transition-colors ${
+                      regFieldErrors.email ? 'border-rose-500 ring-1 ring-rose-500/40' : 'border-slate-300 focus:ring-2 focus:ring-slate-900'
+                    }`}
                   />
                 </div>
+                {regFieldErrors.email && <p className="mt-1 text-[11px] font-medium text-rose-600">{regFieldErrors.email}</p>}
               </div>
 
               <div>
@@ -351,13 +430,18 @@ export const Login: React.FC = () => {
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="password"
-                    required
                     value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
+                    onChange={(e) => {
+                      setRegPassword(e.target.value);
+                      if (regFieldErrors.password) setRegFieldErrors((p) => ({ ...p, password: undefined }));
+                    }}
                     placeholder="Min. 6 characters"
-                    className="block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-colors"
+                    className={`block w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white transition-colors ${
+                      regFieldErrors.password ? 'border-rose-500 ring-1 ring-rose-500/40' : 'border-slate-300 focus:ring-2 focus:ring-slate-900'
+                    }`}
                   />
                 </div>
+                {regFieldErrors.password && <p className="mt-1 text-[11px] font-medium text-rose-600">{regFieldErrors.password}</p>}
               </div>
 
               <button
