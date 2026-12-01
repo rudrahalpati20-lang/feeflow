@@ -1,5 +1,5 @@
 # =============================================================
-# Multi-Stage Dockerfile for FeeFlow (CampusPay Academic ERP)
+# Production Dockerfile for Render.com + Neon PostgreSQL
 # Powered by Bun + React + Express + Prisma + Better Auth
 # =============================================================
 
@@ -13,7 +13,7 @@ RUN bun install --frozen-lockfile
 COPY client/ ./
 RUN bun run build
 
-# ── Stage 2: Build Backend (Server) ──────────────────────────
+# ── Stage 2: Build Backend (Server with PostgreSQL Prisma) ───
 FROM oven/bun:1 AS server-builder
 WORKDIR /app/server
 
@@ -23,6 +23,9 @@ COPY server/package.json server/bun.lock ./
 RUN bun install --frozen-lockfile
 
 COPY server/ ./
+
+# Switch Prisma datasource provider to PostgreSQL for Neon DB
+RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma
 RUN bunx prisma generate
 RUN bun run build
 
@@ -34,23 +37,19 @@ RUN apt-get update -y && apt-get install -y openssl dumb-init && rm -rf /var/lib
 
 ENV NODE_ENV=production
 ENV PORT=5001
-ENV DATABASE_URL="file:./prisma/dev.db"
 
-# Copy server dependencies, source, generated Prisma client, and compiled dist
+# Copy server dependencies, source, generated PostgreSQL Prisma client, and compiled dist
 COPY --from=server-builder /app/server/package.json ./
 COPY --from=server-builder /app/server/node_modules ./node_modules
 COPY --from=server-builder /app/server/src ./src
 COPY --from=server-builder /app/server/dist ./dist
 COPY --from=server-builder /app/server/prisma ./prisma
 
-# Copy pre-seeded dev.db if available
-COPY server/prisma/dev.db* ./prisma/
-
 # Copy compiled frontend assets so Express can serve the SPA directly
 COPY --from=client-builder /app/client/dist /app/client/dist
 
 EXPOSE 5001
 
-# Bootstraps schema if needed and starts FeeFlow server with Bun + Gmail IMAP listener
+# Sync schema to Neon PostgreSQL, auto-seed on first boot, and start FeeFlow
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["sh", "-c", "if [ ! -f /app/server/prisma/dev.db ]; then bunx prisma db push --skip-generate && bun run src/seed.ts; else bunx prisma db push --skip-generate; fi && bun run src/index.ts"]
+CMD ["sh", "-c", "bunx prisma db push --skip-generate && bun run src/seedIfEmpty.ts && bun run src/index.ts"]
