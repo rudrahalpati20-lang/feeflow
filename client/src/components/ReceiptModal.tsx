@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, Download, CheckCircle2, Building, ShieldCheck } from 'lucide-react';
+import { X, ArrowLeft, Printer, Download, CheckCircle2, Building, ShieldCheck } from 'lucide-react';
 import { Receipt } from '../types';
 import { api } from '../lib/api';
 
@@ -21,41 +21,55 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ receipt, onClose }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Modal Top Actions */}
-        <div className="no-print bg-slate-50 border-b border-slate-200 px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>Official Fee Receipt – {receipt.receiptNumber}</span>
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-2 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="my-auto max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Top Actions (Always Sticky & Visible on Mobile) */}
+        <div className="no-print shrink-0 bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <button
+              onClick={onClose}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </button>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 hidden sm:inline" />
+            <span className="truncate max-w-[160px] sm:max-w-none">{receipt.receiptNumber}</span>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 shadow-sm transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print Receipt
+              <span className="hidden sm:inline">Print Receipt</span>
             </button>
             <button
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-900 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 shadow-sm transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              Download PDF
+              <span>PDF</span>
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition-colors"
+              aria-label="Close"
+              className="p-1.5 text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-200/60 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Printable Receipt Paper */}
-        <div id="printable-receipt" className="p-8 bg-white">
+        {/* Printable Receipt Paper (Scrollable inside modal on mobile) */}
+        <div id="printable-receipt" className="p-4 sm:p-8 bg-white overflow-y-auto flex-1">
           {/* Institute Header */}
           <div className="border-b-2 border-slate-900 pb-5 mb-6 flex justify-between items-start">
             <div>
