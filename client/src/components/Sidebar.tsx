@@ -40,7 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
     { name: 'Payment Ledger', path: '/admin/payments', icon: CreditCard },
     { name: 'Fee Receipts', path: '/admin/receipts', icon: FileText },
     { name: 'Due Reminders', path: '/admin/reminders', icon: BellRing },
-    { name: 'Student Enquiries', path: '/admin/enquiries', icon: Mail, badge: 'Tickets' },
+    { name: 'Student Enquiries', path: '/admin/enquiries', icon: Mail },
     { name: 'Email Audit Log', path: '/admin/notifications', icon: Mail },
   ];
 
