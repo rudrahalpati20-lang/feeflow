@@ -65,37 +65,9 @@ export async function processInboundEmail({
     },
   });
 
-  // 2. Auto-register if not yet existing
+  // 2. Reject unregistered senders (only registered/logged-in students can create email tickets)
   if (!student) {
-    console.log(`ℹ️ [SendGrid Inbound] Auto-registering student record for: ${senderEmail} (${senderName})`);
-    const defaultCourse = await prisma.course.findFirst();
-    const rollSeq = Math.floor(1000 + Math.random() * 9000);
-    student = await prisma.student.create({
-      data: {
-        firstName: senderName || 'Student',
-        lastName: '(Mobile Inquirer)',
-        email: senderEmail,
-        rollNumber: `MOB-${rollSeq}`,
-        admissionNumber: `ADM-MOB-${rollSeq}`,
-        phone: '+91 98000 00000',
-        guardianName: 'Parent / Guardian',
-        guardianPhone: '+91 98000 00000',
-        totalAgreedFee: defaultCourse?.semesterFee || 40000,
-        courseId: defaultCourse?.id || '11d1f5d5-c162-4b18-b32a-91323763b54b',
-      },
-      include: {
-        course: true,
-        payments: {
-          where: { status: 'SUCCESS' },
-          orderBy: { paymentDate: 'desc' },
-          include: { receipt: true },
-        },
-        receipts: {
-          orderBy: { issuedAt: 'desc' },
-          take: 3,
-        },
-      },
-    });
+    throw new Error(`Ignored inbound email from unregistered address: ${senderEmail}`);
   }
 
   const totalAgreed = student.totalAgreedFee;
