@@ -64,17 +64,56 @@ async function checkNewEmails(client: ImapFlow, userEmail: string) {
             continue;
           }
 
-          // Filter out automated system notifications
-          const isSystemEmail =
-            fromEmail.includes('getsentry.com') ||
-            fromEmail.includes('sentry.io') ||
-            fromEmail.includes('google.com') ||
-            fromEmail.includes('railway.app') ||
-            fromEmail.includes('no-reply') ||
-            fromEmail.includes('noreply') ||
-            subject.toLowerCase().includes('security alert');
+          // Filter out automated, promotional, newsletter, and system notifications
+          const hasUnsubscribeHeader = parsed.headers?.has('list-unsubscribe') || false;
+          const lowerSubj = subject.toLowerCase();
+          const lowerBody = body.toLowerCase();
 
-          if (isSystemEmail) {
+          const blockedSenderPatterns = [
+            'getsentry.com',
+            'sentry.io',
+            'google.com',
+            'railway.app',
+            'render.com',
+            'neon.tech',
+            'github.com',
+            'gitlab.com',
+            'vercel.com',
+            'netlify.com',
+            'sendgrid.com',
+            'twilio.com',
+            'groq.com',
+            'ollama.com',
+            'activision.com',
+            'docker.com',
+            'npmjs.com',
+            'cloudflare.com',
+            'no-reply',
+            'noreply',
+            'donotreply',
+            'do-not-reply',
+            'mailer-daemon',
+            'postmaster',
+            'newsletter',
+            'marketing',
+            'notifications@',
+            'updates@',
+            'hello@',
+            'info@',
+            'comms.',
+          ];
+
+          const isSystemOrSpamEmail =
+            hasUnsubscribeHeader ||
+            blockedSenderPatterns.some((pattern) => fromEmail.includes(pattern)) ||
+            lowerSubj.includes('security alert') ||
+            lowerSubj.includes('verify your email') ||
+            lowerSubj.includes('welcome to render') ||
+            lowerBody.includes('unsubscribe');
+
+          if (isSystemOrSpamEmail) {
+            console.log(`[Gmail IMAP] 🚫 Filtered out spam/automated email: "${subject}" from <${fromEmail}>`);
+            await client.messageFlagsAdd(uid.toString(), ['\\Seen'], { uid: true });
             continue;
           }
 
