@@ -22,11 +22,11 @@ async function main() {
   console.log('🧹 Cleaned existing tables.');
 
   // 1. Create Principal / Super Admin User
-  const adminPasswordHash = await bcrypt.hash('Admin@123', 10);
+  const adminPasswordHash = await bcrypt.hash('rudra123', 10);
   await prisma.user.create({
     data: {
-      email: 'principal@campuspay.edu',
-      name: 'Dr. Rajesh Khanna (Principal & CFO)',
+      email: 'rudrahalpati@gmail.com',
+      name: 'Rudra Halpati (Principal & Admin)',
       passwordHash: adminPasswordHash,
       role: 'PRINCIPAL',
     },
@@ -36,12 +36,12 @@ async function main() {
   await prisma.user.create({
     data: {
       email: 'admin@feeflow.edu',
-      name: 'Dr. Rajesh Khanna (Administrator)',
+      name: 'Rudra Halpati (Administrator)',
       passwordHash: adminPasswordHash,
       role: 'PRINCIPAL',
     },
   });
-  console.log('✅ Principal accounts created: principal@campuspay.edu / Admin@123');
+  console.log('✅ Principal accounts created: rudrahalpati@gmail.com / rudra123');
 
   // 2. Create Academic Degree Courses
   const bcaCourse = await prisma.course.create({
