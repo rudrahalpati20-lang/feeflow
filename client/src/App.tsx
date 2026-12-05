@@ -120,7 +120,6 @@ export const App: React.FC = () => {
               <Route path="/admin/receipts" element={<Receipts />} />
               <Route path="/admin/reminders" element={<Reminders />} />
               <Route path="/admin/enquiries" element={<StudentEnquiries />} />
-              <Route path="/admin/notifications" element={<Notifications />} />
             </Route>
 
             {/* Student Routes */}

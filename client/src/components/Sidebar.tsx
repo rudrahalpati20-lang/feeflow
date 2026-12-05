@@ -41,7 +41,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
     { name: 'Fee Receipts', path: '/admin/receipts', icon: FileText },
     { name: 'Due Reminders', path: '/admin/reminders', icon: BellRing },
     { name: 'Student Enquiries', path: '/admin/enquiries', icon: Mail },
-    { name: 'Email Audit Log', path: '/admin/notifications', icon: Mail },
   ];
 
   const studentNav = [
