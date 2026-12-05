@@ -170,6 +170,7 @@ export const Login: React.FC = () => {
     setIdentifier(id);
     setPassword(pass);
     setLoginError(null);
+    setLoginFieldErrors({});
   };
 
   return (
@@ -470,6 +471,54 @@ export const Login: React.FC = () => {
               </div>
             </form>
           )}
+
+          {/* Quick Demo Logins Box in White & Slate-Gray */}
+          <div className="mt-6 pt-5 border-t border-slate-200">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-slate-900" />
+              <span>1-Click Quick Demo Accounts:</span>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setDemoAccount('rudrahalpati@gmail.com', 'rudra123')}
+                className="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div>
+                  <p className="font-bold text-slate-900">Principal / Super Admin</p>
+                  <p className="text-[11px] text-slate-500">rudrahalpati@gmail.com / rudra123</p>
+                </div>
+                <Shield className="w-4 h-4 text-slate-700" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDemoAccount('staff.bca@campuspay.edu', 'Staff@123')}
+                className="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div>
+                  <p className="font-bold text-slate-900">Course Staff (BCA Coordinator)</p>
+                  <p className="text-[11px] text-slate-500">staff.bca@campuspay.edu / Staff@123</p>
+                </div>
+                <span className="text-[10px] bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded font-semibold">
+                  BCA Only
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDemoAccount('aarav.sharma@campuspay.edu', 'Student@123')}
+                className="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div>
+                  <p className="font-bold text-slate-900">Demo Student: Aarav Sharma (BCA)</p>
+                  <p className="text-[11px] text-slate-500">aarav.sharma@campuspay.edu / Student@123</p>
+                </div>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
