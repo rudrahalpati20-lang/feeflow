@@ -19,12 +19,13 @@ async function checkNewEmails(client: ImapFlow, userEmail: string) {
       if (minUid === 0) {
         const status = await client.status('INBOX', { uidNext: true });
         const nextVal = (status && typeof status === 'object' && 'uidNext' in status && status.uidNext) ? (status.uidNext as number) : 1;
-        // Check recent emails (last 30 UIDs) so emails sent from phone recently are picked up immediately!
-        minUid = Math.max(1, nextVal - 30);
-        console.log(`[Gmail IMAP] Initialized. Monitoring incoming emails with UID >= ${minUid}`);
+        // On startup, check only recent UNSEEN emails (last 10 UIDs) so already-seen emails are NEVER re-processed
+        minUid = Math.max(1, nextVal - 10);
+        console.log(`[Gmail IMAP] Initialized. Monitoring UNSEEN incoming emails with UID >= ${minUid}`);
       }
 
-      const messages = await client.search({ uid: `${minUid}:*` }, { uid: true });
+      // Strictly search ONLY unseen messages so restarts/redeploys never re-send emails
+      const messages = await client.search({ seen: false, uid: `${minUid}:*` }, { uid: true });
       if (!messages || messages.length === 0) {
         return;
       }
@@ -35,12 +36,15 @@ async function checkNewEmails(client: ImapFlow, userEmail: string) {
         }
 
         try {
+          // Mark as Seen immediately so concurrent instances/restarts never pick up the same email twice
+          await client.messageFlagsAdd(uid.toString(), ['\\Seen'], { uid: true });
+
           const downloadResult = await client.download(uid.toString(), undefined, { uid: true });
           if (!downloadResult?.content) continue;
 
           const parsed = await simpleParser(downloadResult.content);
 
-          const messageId = parsed.messageId || `${uid}`;
+          const messageId = (parsed.messageId || `uid-${uid}`).trim();
           if (processedMessageIds.has(messageId)) {
             continue;
           }
@@ -124,10 +128,10 @@ async function checkNewEmails(client: ImapFlow, userEmail: string) {
             subject,
             messageBody: body,
             source: 'MOBILE_GMAIL_IMAP',
+            emailMessageId: messageId,
           });
 
-          await client.messageFlagsAdd(uid.toString(), ['\\Seen'], { uid: true });
-          console.log(`[Gmail IMAP] ✅ Created new ticket #${ticket.ticketNumber} for ${fromEmail}!`);
+          console.log(`[Gmail IMAP] ✅ Processed ticket #${ticket.ticketNumber} for ${fromEmail}!`);
         } catch (msgErr: any) {
           Sentry.captureException(msgErr);
           console.error(`[Gmail IMAP] Error parsing message UID ${uid}:`, msgErr.message);

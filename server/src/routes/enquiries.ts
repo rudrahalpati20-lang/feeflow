@@ -32,11 +32,13 @@ export async function processInboundEmail({
   subject,
   messageBody,
   source = 'SENDGRID_INBOUND',
+  emailMessageId,
 }: {
   rawFrom: string;
   subject?: string;
   messageBody: string;
   source?: string;
+  emailMessageId?: string;
 }) {
   const senderEmail = cleanEmail(rawFrom);
   const senderName = extractSenderName(rawFrom);
@@ -48,7 +50,19 @@ export async function processInboundEmail({
     throw new Error('Sender email and message body or subject are required.');
   }
 
-  // 1. Match student in database by email
+  // 0. DB-level deduplication: never process the same emailMessageId twice (even across restarts)
+  if (emailMessageId) {
+    const existingByMsgId = await prisma.supportTicket.findFirst({
+      where: { adminNotes: { contains: emailMessageId } },
+      include: { student: { include: { course: true } } },
+    });
+    if (existingByMsgId) {
+      console.log(`⏭️ [Dedupe] Skipping already processed emailMessageId ${emailMessageId} (Ticket #${existingByMsgId.ticketNumber})`);
+      return existingByMsgId;
+    }
+  }
+
+  // 1. Match student in database by exact email
   let student = await prisma.student.findFirst({
     where: { email: { equals: senderEmail } },
     include: {
@@ -66,8 +80,23 @@ export async function processInboundEmail({
   });
 
   // 2. Reject unregistered senders (only registered/logged-in students can create email tickets)
-  if (!student) {
+  if (!student || student.email.toLowerCase().trim() !== senderEmail) {
     throw new Error(`Ignored inbound email from unregistered address: ${senderEmail}`);
+  }
+
+  // 2b. Prevent duplicate auto-replies if the exact same student query was already logged in the last 24h
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const recentDuplicate = await prisma.supportTicket.findFirst({
+    where: {
+      studentId: student.id,
+      studentQuery: cleanMessage,
+      createdAt: { gte: oneDayAgo },
+    },
+    include: { student: { include: { course: true } } },
+  });
+  if (recentDuplicate) {
+    console.log(`⏭️ [Dedupe] Skipping duplicate ticket for ${senderEmail} (Existing #${recentDuplicate.ticketNumber})`);
+    return recentDuplicate;
   }
 
   const totalAgreed = student.totalAgreedFee;
@@ -142,6 +171,7 @@ Instructions:
         subject: cleanSubject,
         receiptNumber: latestReceipt?.receiptNumber || null,
         senderEmail,
+        emailMessageId: emailMessageId || null,
         channel: 'EMAIL',
         source,
       }),
@@ -153,13 +183,13 @@ Instructions:
     },
   });
 
-  // 7. Dispatch instant AI Auto-Reply email to student via SendGrid
+  // 7. Dispatch instant AI Auto-Reply email ONLY ONCE and ONLY to the exact senderEmail
   try {
     const formattedAiReply = (aiAutoReply || 'Thank you for your enquiry. Our accounts desk will review and update your ledger.')
       .replace(/\n/g, '<br/>');
 
     await sendEmail({
-      to: student.email,
+      to: senderEmail,
       subject: `[CampusPay Helpdesk] Re: ${cleanSubject} [Ticket: ${ticketNumber}]`,
       type: 'TICKET_NOTICE',
       studentId: student.id,
