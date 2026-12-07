@@ -19,6 +19,8 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Notifications } from './pages/Notifications';
 import { MobileGmailSimulator } from './pages/MobileGmailSimulator';
+import { VerifyPublic } from './pages/VerifyPublic';
+import { CampusNotices } from './pages/CampusNotices';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/Dashboard';
@@ -29,12 +31,16 @@ import { Payments } from './pages/admin/Payments';
 import { Receipts } from './pages/admin/Receipts';
 import { Reminders } from './pages/admin/Reminders';
 import { StudentEnquiries } from './pages/admin/StudentEnquiries';
+import { AdminAttendance } from './pages/admin/AdminAttendance';
+import { AdminCertificates } from './pages/admin/AdminCertificates';
 
 // Student Pages
 import { StudentDashboard } from './pages/student/StudentDashboard';
 import { StudentInstallments } from './pages/student/StudentInstallments';
 import { StudentPayments } from './pages/student/StudentPayments';
 import { StudentReceipts } from './pages/student/StudentReceipts';
+import { StudentCampusCard } from './pages/student/StudentCampusCard';
+import { StudentAttendance } from './pages/student/StudentAttendance';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -109,6 +115,7 @@ export const App: React.FC = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/mobile-email" element={<MobileGmailSimulator />} />
+            <Route path="/verify/:kind/:code" element={<VerifyPublic />} />
 
             {/* Admin & Staff Routes */}
             <Route element={<ProtectedLayout allowedRole="ADMIN" />}>
@@ -119,12 +126,18 @@ export const App: React.FC = () => {
               <Route path="/admin/payments" element={<Payments />} />
               <Route path="/admin/receipts" element={<Receipts />} />
               <Route path="/admin/reminders" element={<Reminders />} />
+              <Route path="/admin/attendance" element={<AdminAttendance />} />
+              <Route path="/admin/certificates" element={<AdminCertificates />} />
+              <Route path="/admin/notices" element={<CampusNotices />} />
               <Route path="/admin/enquiries" element={<StudentEnquiries />} />
             </Route>
 
             {/* Student Routes */}
             <Route element={<ProtectedLayout allowedRole="STUDENT" />}>
               <Route path="/student/dashboard" element={<StudentDashboard />} />
+              <Route path="/student/id-card" element={<StudentCampusCard />} />
+              <Route path="/student/attendance" element={<StudentAttendance />} />
+              <Route path="/student/notices" element={<CampusNotices />} />
               <Route path="/student/installments" element={<StudentInstallments />} />
               <Route path="/student/payments" element={<StudentPayments />} />
               <Route path="/student/receipts" element={<StudentReceipts />} />

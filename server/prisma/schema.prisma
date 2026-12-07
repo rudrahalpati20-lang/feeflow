@@ -102,6 +102,7 @@ model Course {
   updatedAt         DateTime                @updatedAt
   students          Student[]
   staffAssignments StaffCourseAssignment[]
+  attendanceRecords AttendanceRecord[]
 }
 
 model Student {
@@ -134,6 +135,8 @@ model Student {
   reminders        FeeReminder[]
   emailLogs        EmailNotification[]
   supportTickets   SupportTicket[]
+  attendanceRecords AttendanceRecord[]
+  certificateRequests CertificateRequest[]
 }
 
 model FeeInstallment {
@@ -234,4 +237,46 @@ model SupportTicket {
   adminNotes     String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+}
+
+model AttendanceRecord {
+  id          String   @id @default(uuid())
+  studentId   String
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subjectCode String   // e.g. "BCA-101"
+  subjectName String   // e.g. "Data Structures & Algorithms"
+  date        DateTime @default(now())
+  status      String   @default("PRESENT") // PRESENT, ABSENT, LATE
+  markedBy    String   @default("Course Faculty")
+  createdAt   DateTime @default(now())
+}
+
+model Notice {
+  id           String   @id @default(uuid())
+  title        String
+  content      String
+  category     String   @default("GENERAL") // EXAM, FEES, SCHOLARSHIP, EVENT, GENERAL
+  priority     String   @default("NORMAL")  // URGENT, HIGH, NORMAL
+  targetCourse String   @default("ALL")     // ALL, BCA, BBA, etc.
+  pinned       Boolean  @default(false)
+  publishedBy  String   @default("Principal Office")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CertificateRequest {
+  id            String    @id @default(uuid())
+  certificateNo String    @unique // e.g. "CP-CERT-2026-0001"
+  studentId     String
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  type          String    // BONAFIDE, NO_DUES, FEE_STRUCTURE
+  purpose       String    // e.g. "Education Bank Loan", "Scholarship Application"
+  status        String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  remarks       String?
+  approvedBy    String?
+  issuedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
