@@ -121,7 +121,7 @@ export const AdminFinanceAI: React.FC = () => {
 
         <button
           onClick={handleDownloadCsv}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition-all self-start sm:self-auto cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <span>Export Audit CSV</span>
@@ -176,7 +176,7 @@ export const AdminFinanceAI: React.FC = () => {
       </div>
 
       {/* Principal AI Finance CFO Copilot */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-lg border border-slate-800 space-y-4">
+      <div className="bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 text-white rounded-3xl p-6 shadow-lg border border-indigo-800/60 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">

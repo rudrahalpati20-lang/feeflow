@@ -64,7 +64,7 @@ export const AdminDashboard: React.FC = () => {
     setCfoLoading(false);
   };
 
-  const COLORS = ['#0f172a', '#475569', '#94a3b8', '#cbd5e1'];
+  const COLORS = ['#4f46e5', '#06b6d4', '#10b981', '#8b5cf6'];
 
   if (isLoading) {
     return (
@@ -104,7 +104,7 @@ export const AdminDashboard: React.FC = () => {
 
           <button
             onClick={() => setIsPaymentModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all hover:scale-[1.02]"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition-all hover:scale-[1.02] cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Record Payment</span>
@@ -156,7 +156,7 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* AI Finance CFO Copilot & Risk Radar Strip */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white rounded-3xl p-5 sm:p-6 shadow-md border border-slate-800 space-y-4">
+      <div className="bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg border border-indigo-800/60 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
@@ -254,7 +254,7 @@ export const AdminDashboard: React.FC = () => {
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="collected" fill="#0f172a" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="collected" fill="#4f46e5" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

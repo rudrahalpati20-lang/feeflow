@@ -41,18 +41,18 @@ export const StudentDashboard: React.FC = () => {
 
   return (
     <div className="p-8 space-y-8 max-w-7xl mx-auto">
-      {/* Welcome Banner - Clean White & Slate Gray */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+      {/* Welcome Banner - Modern Indigo & Slate FinTech */}
+      <div className="bg-gradient-to-r from-white via-white to-indigo-50/60 rounded-2xl p-6 border border-indigo-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <div className="flex items-center gap-2 text-slate-600 text-xs font-semibold mb-1.5">
-            <GraduationCap className="w-4 h-4 text-slate-800" />
+          <div className="flex items-center gap-2 text-indigo-700 text-xs font-semibold mb-1.5">
+            <GraduationCap className="w-4 h-4 text-indigo-600" />
             <span>{student.course?.name} ({student.course?.code})</span>
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight">
             Welcome, {student.firstName}!
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Student ID: <span className="font-mono font-bold text-slate-900">{student.rollNumber}</span> •
+            Student ID: <span className="font-mono font-bold text-indigo-700">{student.rollNumber}</span> •
             Semester {student.currentSemester} • Batch {student.academicYear} • Registered Email: <strong>{student.email}</strong>
           </p>
         </div>
@@ -60,9 +60,9 @@ export const StudentDashboard: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setIsPayModalOpen(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs shadow-sm transition-all hover:scale-102"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-500/20 transition-all hover:scale-102 cursor-pointer"
           >
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <Sparkles className="w-4 h-4 text-emerald-300" />
             <span>Pay Fee Online (UPI / Card)</span>
           </button>
         </div>

@@ -174,11 +174,11 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-violet-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
-          <div className="w-12 h-12 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
             <GraduationCap className="w-7 h-7" />
           </div>
         </div>
@@ -186,12 +186,12 @@ export const Login: React.FC = () => {
           CampusPay Academic ERP
         </h2>
         <p className="mt-1 text-center text-xs text-slate-500 font-medium">
-          Official College Fee Management & Student Portal System
+          Official College Fee Management &amp; Student Portal System
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-7 px-6 shadow-xs rounded-2xl sm:px-9 border border-slate-200">
+        <div className="bg-white py-7 px-6 shadow-xl shadow-indigo-950/5 rounded-3xl sm:px-9 border border-indigo-100">
           {/* Navigation Tabs: Sign In / Register */}
           <div className="flex border-b border-slate-200 mb-6">
             <button
@@ -202,7 +202,7 @@ export const Login: React.FC = () => {
               }}
               className={`flex-1 pb-3 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
                 activeTab === 'login'
-                  ? 'border-b-2 border-slate-900 text-slate-900'
+                  ? 'border-b-2 border-indigo-600 text-indigo-700'
                   : 'text-slate-400 hover:text-slate-700'
               }`}
             >
@@ -217,7 +217,7 @@ export const Login: React.FC = () => {
               }}
               className={`flex-1 pb-3 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
                 activeTab === 'register'
-                  ? 'border-b-2 border-slate-900 text-slate-900'
+                  ? 'border-b-2 border-indigo-600 text-indigo-700'
                   : 'text-slate-400 hover:text-slate-700'
               }`}
             >
@@ -295,7 +295,7 @@ export const Login: React.FC = () => {
               <button
                 type="submit"
                 disabled={loginLoading}
-                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-lg shadow-xs text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900 disabled:opacity-50 transition-all cursor-pointer"
+                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-xl shadow-md shadow-indigo-500/20 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-600 disabled:opacity-50 transition-all cursor-pointer"
               >
                 {loginLoading ? (
                   <span>Authenticating...</span>
@@ -448,7 +448,7 @@ export const Login: React.FC = () => {
               <button
                 type="submit"
                 disabled={regLoading}
-                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-lg shadow-xs text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900 disabled:opacity-50 transition-all cursor-pointer mt-2"
+                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-xl shadow-md shadow-indigo-500/20 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-600 disabled:opacity-50 transition-all cursor-pointer mt-2"
               >
                 {regLoading ? (
                   <span>Creating Account...</span>

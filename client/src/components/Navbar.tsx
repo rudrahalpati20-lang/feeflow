@@ -103,14 +103,14 @@ export const Navbar: React.FC<NavbarProps> = ({ title = 'Overview', subtitle, on
           </div>
 
           {/* Role Pill */}
-          <div className="hidden md:flex items-center gap-1.5 text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full font-semibold border border-slate-200">
-            <Shield className="w-3 h-3 text-slate-600" />
+          <div className="hidden md:flex items-center gap-1.5 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-semibold border border-indigo-200">
+            <Shield className="w-3 h-3 text-indigo-600" />
             <span>Role: {user?.role}</span>
           </div>
 
           {/* User avatar indicator */}
           <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-            <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-xs shadow-sm shadow-indigo-500/20">
               {user?.name?.charAt(0) || 'U'}
             </div>
             <div className="hidden lg:block text-left">
