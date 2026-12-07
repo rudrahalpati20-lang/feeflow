@@ -14,10 +14,6 @@ import {
   Bot,
   Mail,
   X,
-  IdCard,
-  Award,
-  CalendarCheck2,
-  Megaphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -44,17 +40,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
     { name: 'Payment Ledger', path: '/admin/payments', icon: CreditCard },
     { name: 'Fee Receipts', path: '/admin/receipts', icon: FileText },
     { name: 'Due Reminders', path: '/admin/reminders', icon: BellRing },
-    { name: 'Attendance Desk', path: '/admin/attendance', icon: CalendarCheck2 },
-    { name: 'Certificates Desk', path: '/admin/certificates', icon: Award },
-    { name: 'Notice Board', path: '/admin/notices', icon: Megaphone },
     { name: 'Student Enquiries', path: '/admin/enquiries', icon: Mail },
   ];
 
   const studentNav = [
     { name: 'My Dashboard', path: '/student/dashboard', icon: LayoutDashboard },
-    { name: 'Digital ID & Certs', path: '/student/id-card', icon: IdCard },
-    { name: 'Smart Attendance', path: '/student/attendance', icon: CalendarCheck2 },
-    { name: 'Notice Board', path: '/student/notices', icon: Megaphone },
     { name: 'Installment Plan', path: '/student/installments', icon: Layers },
     { name: 'Payment History', path: '/student/payments', icon: CreditCard },
     { name: 'My Receipts', path: '/student/receipts', icon: FileText },

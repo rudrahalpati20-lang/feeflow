@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { hashPassword } from 'better-auth/crypto';
 import { prisma } from './lib/prisma.js';
-import { seedCampusModulesIfEmpty } from './seedCampusModules.js';
 
 async function syncAdminCredentials() {
   const targetEmail = 'rudrahalpati@gmail.com';
@@ -71,7 +70,6 @@ async function run() {
       console.log(`✅ Database already seeded (${courseCount} courses present). Skipping seed.`);
     }
     await syncAdminCredentials();
-    await seedCampusModulesIfEmpty();
   } catch (err) {
     console.error('❌ seedIfEmpty check error:', err);
   } finally {

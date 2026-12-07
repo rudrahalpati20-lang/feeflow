@@ -119,32 +119,4 @@ export const api = {
     attachReceipt: boolean;
     receiptId?: string;
   }) => apiFetch<any>('/enquiries/send', { method: 'POST', body: JSON.stringify(data) }),
-
-  // Campus ERP Modules (ID Card, Certificates, Attendance, Notices, Public QR Verification)
-  verifyPublicRecord: (kind: string, code: string) => apiFetch<any>(`/campus/verify/${kind}/${encodeURIComponent(code)}`),
-  getDigitalIdCard: (studentId?: string) => apiFetch<any>(`/campus/id-card${studentId ? `?studentId=${studentId}` : ''}`),
-  getCertificates: () => apiFetch<any[]>('/campus/certificates'),
-  requestCertificate: (data: { type: 'BONAFIDE' | 'NO_DUES' | 'FEE_STRUCTURE'; purpose: string; studentId?: string }) =>
-    apiFetch<any>('/campus/certificates', { method: 'POST', body: JSON.stringify(data) }),
-  reviewCertificate: (id: string, data: { status: 'APPROVED' | 'REJECTED'; remarks?: string }) =>
-    apiFetch<any>(`/campus/certificates/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  getAttendance: (courseId?: string) => apiFetch<any>(`/campus/attendance${courseId ? `?courseId=${courseId}` : ''}`),
-  markAttendance: (data: {
-    courseId: string;
-    subjectCode: string;
-    subjectName: string;
-    date?: string;
-    records: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT' | 'LATE' }>;
-  }) => apiFetch<any>('/campus/attendance/mark', { method: 'POST', body: JSON.stringify(data) }),
-  getNotices: () => apiFetch<any[]>('/campus/notices'),
-  createNotice: (data: {
-    title: string;
-    content: string;
-    category: string;
-    priority: string;
-    targetCourse: string;
-    pinned: boolean;
-    sendEmailBlast?: boolean;
-  }) => apiFetch<any>('/campus/notices', { method: 'POST', body: JSON.stringify(data) }),
-  deleteNotice: (id: string) => apiFetch<any>(`/campus/notices/${id}`, { method: 'DELETE' }),
 };
