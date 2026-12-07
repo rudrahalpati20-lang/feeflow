@@ -14,16 +14,16 @@ export const VerifyReceipt: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
-        <div className="bg-slate-900 text-white px-6 py-5 flex items-center justify-between">
+    <div className="min-h-screen bg-[#FAF6EF] flex flex-col items-center justify-center p-4">
+      <div className="max-w-md w-full bg-[#FFFDF9] rounded-3xl border border-[#EAE1D3] shadow-elevated overflow-hidden">
+        <div className="bg-[#121110] text-white px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-              <GraduationCap className="w-5 h-5 text-emerald-400" />
+            <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center">
+              <GraduationCap className="w-5 h-5 text-orange-400" />
             </div>
             <div>
               <h1 className="text-sm font-black tracking-tight">CampusPay Receipt Verification</h1>
-              <p className="text-[11px] text-slate-400">Official Cryptographic Ledger Check</p>
+              <p className="text-[11px] text-white/60">Official Cryptographic Ledger Check</p>
             </div>
           </div>
         </div>

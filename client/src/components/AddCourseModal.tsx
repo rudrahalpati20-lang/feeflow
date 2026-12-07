@@ -24,6 +24,8 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
     admissionFee: 5000,
     examFeePerSem: 2000,
     libraryFeePerSem: 1500,
+    hostelFeePerSem: 18000,
+    cautionDeposit: 2500,
   });
 
   const [loading, setLoading] = useState(false);
@@ -46,6 +48,8 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
         admissionFee: Number(formData.admissionFee),
         examFeePerSem: Number(formData.examFeePerSem),
         libraryFeePerSem: Number(formData.libraryFeePerSem),
+        hostelFeePerSem: Number(formData.hostelFeePerSem),
+        cautionDeposit: Number(formData.cautionDeposit),
       });
 
       onCourseAdded();
@@ -101,6 +105,24 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                 className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
               />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Hostel Fee / Sem (Optional)</label>
+              <input
+                type="number"
+                value={formData.hostelFeePerSem}
+                onChange={(e) => setFormData({ ...formData, hostelFeePerSem: parseFloat(e.target.value) || 0 })}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Refundable Caution Deposit</label>
+              <input
+                type="number"
+                value={formData.cautionDeposit}
+                onChange={(e) => setFormData({ ...formData, cautionDeposit: parseFloat(e.target.value) || 0 })}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
           </div>
 
           <div>
@@ -135,6 +157,24 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                 max="12"
                 value={formData.totalSemesters}
                 onChange={(e) => setFormData({ ...formData, totalSemesters: parseInt(e.target.value) || 1 })}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Hostel Fee / Sem (Optional)</label>
+              <input
+                type="number"
+                value={formData.hostelFeePerSem}
+                onChange={(e) => setFormData({ ...formData, hostelFeePerSem: parseFloat(e.target.value) || 0 })}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Refundable Caution Deposit</label>
+              <input
+                type="number"
+                value={formData.cautionDeposit}
+                onChange={(e) => setFormData({ ...formData, cautionDeposit: parseFloat(e.target.value) || 0 })}
                 className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
               />
             </div>
@@ -186,20 +226,38 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                 className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
               />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Hostel Fee / Sem (Optional)</label>
+              <input
+                type="number"
+                value={formData.hostelFeePerSem}
+                onChange={(e) => setFormData({ ...formData, hostelFeePerSem: parseFloat(e.target.value) || 0 })}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Refundable Caution Deposit</label>
+              <input
+                type="number"
+                value={formData.cautionDeposit}
+                onChange={(e) => setFormData({ ...formData, cautionDeposit: parseFloat(e.target.value) || 0 })}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <div className="pt-3 border-t border-[#EAE1D3] flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+              className="ff-btn-secondary px-4 py-2 text-xs"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg disabled:opacity-50"
+              className="ff-btn-primary px-5 py-2 text-xs"
             >
               {loading ? 'Saving...' : 'Save Fee Structure'}
             </button>

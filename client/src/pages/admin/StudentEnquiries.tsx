@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { Pagination } from '../../components/Pagination';
 import {
   Mail,
   Search,
@@ -27,6 +28,8 @@ export const StudentEnquiries: React.FC = () => {
 
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'OPEN' | 'RESOLVED'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const pageLimit = 8;
   // When null, show the BIG spacious Inbox. When set, show the BIG detailed view!
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
 
@@ -69,6 +72,9 @@ export const StudentEnquiries: React.FC = () => {
   });
 
   const activeTicket = tickets.find((t: any) => t.id === selectedTicketId) || null;
+  const totalPages = Math.max(1, Math.ceil(filteredTickets.length / pageLimit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedTickets = filteredTickets.slice((safePage - 1) * pageLimit, safePage * pageLimit);
 
   React.useEffect(() => {
     if (activeTicket) {
@@ -228,7 +234,10 @@ export const StudentEnquiries: React.FC = () => {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search by student name, roll #, ticket #, or query..."
                 className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-slate-900 focus:bg-white transition-all"
               />
@@ -238,7 +247,10 @@ export const StudentEnquiries: React.FC = () => {
               {(['ALL', 'OPEN', 'RESOLVED'] as const).map((s) => (
                 <button
                   key={s}
-                  onClick={() => setFilterStatus(s)}
+                  onClick={() => {
+                    setFilterStatus(s);
+                    setPage(1);
+                  }}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
                     filterStatus === s
                       ? 'bg-slate-900 text-white shadow-xs'
@@ -266,7 +278,7 @@ export const StudentEnquiries: React.FC = () => {
                 </p>
               </div>
             ) : (
-              filteredTickets.map((t: any) => {
+              paginatedTickets.map((t: any) => {
                 const isOpen = t.status === 'OPEN';
                 return (
                   <div
@@ -349,6 +361,15 @@ export const StudentEnquiries: React.FC = () => {
                 );
               })
             )}
+            <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-xs">
+              <Pagination
+                currentPage={safePage}
+                totalPages={totalPages}
+                totalItems={filteredTickets.length}
+                limit={pageLimit}
+                onPageChange={setPage}
+              />
+            </div>
           </div>
         </div>
       )}

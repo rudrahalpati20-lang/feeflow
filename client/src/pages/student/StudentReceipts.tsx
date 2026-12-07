@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { ReceiptModal } from '../../components/ReceiptModal';
+import { Pagination } from '../../components/Pagination';
 import { FileText, Download, Eye, CheckCircle2 } from 'lucide-react';
 
 export const StudentReceipts: React.FC = () => {
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
+  const [page, setPage] = useState(1);
+  const pageLimit = 8;
 
   const { data, isLoading } = useQuery({
     queryKey: ['studentDashboardData'],
@@ -14,6 +17,9 @@ export const StudentReceipts: React.FC = () => {
 
   const student = data?.student;
   const receipts = student?.receipts || [];
+  const totalPages = Math.max(1, Math.ceil(receipts.length / pageLimit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedReceipts = receipts.slice((safePage - 1) * pageLimit, safePage * pageLimit);
 
   if (isLoading || !student) {
     return <div className="p-8 text-center text-slate-400">Loading student receipts...</div>;
@@ -49,7 +55,7 @@ export const StudentReceipts: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                receipts.map((r: any) => (
+                paginatedReceipts.map((r: any) => (
                   <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
                       {r.receiptNumber}
@@ -99,6 +105,13 @@ export const StudentReceipts: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={receipts.length}
+          limit={pageLimit}
+          onPageChange={setPage}
+        />
       </div>
 
       <ReceiptModal

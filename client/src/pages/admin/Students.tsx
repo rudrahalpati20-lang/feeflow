@@ -17,6 +17,11 @@ import {
   Phone,
   Mail,
   GraduationCap,
+  Upload,
+  Download,
+  X,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 
 export const Students: React.FC = () => {
@@ -25,6 +30,13 @@ export const Students: React.FC = () => {
   const [feeStatusFilter, setFeeStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [isBulkCsvOpen, setIsBulkCsvOpen] = useState(false);
+  const [csvText, setCsvText] = useState(
+    'rollNumber,admissionNumber,firstName,lastName,email,phone,courseCode,currentSemester,guardianName,guardianPhone\nBCA2026099,ADM-2026-099,Riya,Patel,riya.patel26@campuspay.edu,9876501234,BCA,1,Suresh Patel,9876500001'
+  );
+  const [bulkResult, setBulkResult] = useState<any | null>(null);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [selectedStudentForPay, setSelectedStudentForPay] = useState<string | undefined>(undefined);
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
@@ -51,6 +63,57 @@ export const Students: React.FC = () => {
   const students = studentRes?.data || [];
   const pagination = studentRes?.pagination || { total: 0, totalPages: 1 };
 
+  const parseCsvRows = (raw: string) => {
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(',').map((h) => h.trim());
+    return lines.slice(1).map((line) => {
+      const vals = line.split(',').map((v) => v.trim());
+      const row: Record<string, any> = {};
+      headers.forEach((h, i) => {
+        row[h] = vals[i] ?? '';
+      });
+      return row;
+    });
+  };
+
+  const handleDownloadSampleCsv = () => {
+    const sample =
+      'rollNumber,admissionNumber,firstName,lastName,email,phone,courseCode,currentSemester,guardianName,guardianPhone\n' +
+      'BCA2026099,ADM-2026-099,Riya,Patel,riya.patel26@campuspay.edu,9876501234,BCA,1,Suresh Patel,9876500001\n' +
+      'BBA2026100,ADM-2026-100,Kabir,Verma,kabir.verma26@campuspay.edu,9876505678,BBA,1,Anil Verma,9876500002';
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'feeflow-student-import-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleBulkImport = async () => {
+    setBulkError(null);
+    setBulkResult(null);
+    const rows = parseCsvRows(csvText);
+    if (rows.length === 0) {
+      setBulkError('Please provide a CSV header row plus at least 1 student row.');
+      return;
+    }
+    setBulkLoading(true);
+    try {
+      const res = await api.bulkImportStudents(rows);
+      setBulkResult(res);
+      refetch();
+    } catch (err: any) {
+      setBulkError(err.message || 'Bulk CSV import failed.');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
@@ -62,13 +125,27 @@ export const Students: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsAddStudentOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm shadow-slate-900/10 transition-all hover:scale-[1.02]"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Enroll Student</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => {
+              setBulkResult(null);
+              setBulkError(null);
+              setIsBulkCsvOpen(true);
+            }}
+            className="ff-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs cursor-pointer"
+          >
+            <Upload className="w-4 h-4 text-orange-500" />
+            <span>Bulk CSV Upload</span>
+          </button>
+
+          <button
+            onClick={() => setIsAddStudentOpen(true)}
+            className="ff-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Enroll Student</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar (Code with Mosh Style) */}
@@ -266,6 +343,100 @@ export const Students: React.FC = () => {
         receipt={selectedReceipt}
         onClose={() => setSelectedReceipt(null)}
       />
+
+      {/* Bulk CSV Student Upload Modal */}
+      {isBulkCsvOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsBulkCsvOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Bulk CSV Student Upload</h3>
+                <p className="text-xs text-slate-500">
+                  Import dozens of students with auto course-fee assignment &amp; installment schedules
+                </p>
+              </div>
+              <button onClick={() => setIsBulkCsvOpen(false)} className="p-1 text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF6EF] p-3 rounded-2xl border border-[#EAE1D3]">
+              <label className="text-xs font-bold text-orange-600 cursor-pointer hover:underline">
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      file.text().then((txt) => setCsvText(txt));
+                    }
+                  }}
+                />
+                Choose .CSV file from computer
+              </label>
+              <button
+                type="button"
+                onClick={handleDownloadSampleCsv}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#181512] hover:text-orange-600 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download CSV Template</span>
+              </button>
+            </div>
+
+            <textarea
+              rows={6}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              className="w-full p-3 text-[11px] font-mono border border-[#D8CCBA] rounded-2xl focus:ring-2 focus:ring-orange-500"
+            />
+
+            {bulkError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{bulkError}</span>
+              </div>
+            )}
+
+            {bulkResult && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs rounded-xl space-y-1">
+                <div className="flex items-center gap-2 font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>{bulkResult.message}</span>
+                </div>
+                {bulkResult.errors?.length > 0 && (
+                  <p className="text-[11px] text-amber-800">Notes: {bulkResult.errors.slice(0, 3).join(' | ')}</p>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsBulkCsvOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkImport}
+                disabled={bulkLoading}
+                className="ff-btn-primary px-5 py-2 text-xs cursor-pointer"
+              >
+                {bulkLoading ? 'Importing...' : `Import ${parseCsvRows(csvText).length} Student(s)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

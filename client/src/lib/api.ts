@@ -63,6 +63,7 @@ export const api = {
   },
   getStudentById: (id: string) => apiFetch<any>(`/students/${id}`),
   createStudent: (data: any) => apiFetch<any>('/students', { method: 'POST', body: JSON.stringify(data) }),
+  bulkImportStudents: (rows: any[]) => apiFetch<any>('/students/bulk-import', { method: 'POST', body: JSON.stringify({ rows }) }),
   updateStudent: (id: string, data: any) => apiFetch<any>(`/students/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteStudent: (id: string) => apiFetch<any>(`/students/${id}`, { method: 'DELETE' }),
 
@@ -134,4 +135,41 @@ export const api = {
   applyConcession: (data: { studentId: string; amount: number; note: string }) =>
     apiFetch<any>('/finance-ai/concession', { method: 'POST', body: JSON.stringify(data) }),
   getAuditCsvUrl: () => '/api/finance-ai/export-csv',
+  applyLateFines: (data?: { perDayFine?: number; maxCap?: number }) =>
+    apiFetch<any>('/finance-ai/apply-late-fines', { method: 'POST', body: JSON.stringify(data || {}) }),
+  waiveLateFine: (installmentId: string, reason: string) =>
+    apiFetch<any>('/finance-ai/waive-late-fine', { method: 'POST', body: JSON.stringify({ installmentId, reason }) }),
+  verifyNoDuesPublic: (rollNumber: string) =>
+    apiFetch<any>(`/finance-ai/verify-no-dues/${encodeURIComponent(rollNumber)}`),
+  getParentPayLink: (studentId?: string) =>
+    apiFetch<{ token: string; path: string }>('/finance-ai/parent-pay-link', {
+      method: 'POST',
+      body: JSON.stringify(studentId ? { studentId } : {}),
+    }),
+  getParentPayInfo: (token: string) =>
+    apiFetch<any>(`/finance-ai/parent-pay/${encodeURIComponent(token)}`),
+  submitParentPayCheckout: (
+    token: string,
+    data: { amount: number; paymentMethod: string; transactionRef?: string; installmentId?: string; paymentPlan?: string }
+  ) =>
+    apiFetch<any>(`/finance-ai/parent-pay/${encodeURIComponent(token)}/checkout`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  createQrSession: (data: { studentId: string; installmentId?: string; suggestedAmount: number }) =>
+    apiFetch<{ session: any; lanIp: string; publicOrigin?: string }>('/finance-ai/qr-session', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getQrSession: (token: string) =>
+    apiFetch<any>(`/finance-ai/qr-session/${encodeURIComponent(token)}`),
+  markQrSessionScanned: (token: string) =>
+    apiFetch<any>(`/finance-ai/qr-session/${encodeURIComponent(token)}/scanned`, {
+      method: 'POST',
+    }),
+  confirmQrSessionPayment: (token: string, data: { amount: number; appName: string }) =>
+    apiFetch<any>(`/finance-ai/qr-session/${encodeURIComponent(token)}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };

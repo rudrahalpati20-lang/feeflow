@@ -1,7 +1,13 @@
 import { Router, Request, Response } from 'express';
+import os from 'os';
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, requireAdmin, AuthenticatedRequest } from '../middleware/auth.js';
+import { PaymentPolicyError, processStudentPayment } from '../utils/paymentProcessor.js';
+import { computeStudentPaymentPolicy } from '../utils/feeScheduleRules.js';
 
 const router = Router();
 
@@ -178,21 +184,156 @@ router.get('/risk-insights', authenticate, requireAdmin, async (req: Authenticat
 
     const now = new Date();
     const next30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const next60 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+    const next90 = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
     let forecast30Day = 0;
+    let forecast60Day = 0;
+    let forecast90Day = 0;
+    let grossDue30 = 0;
+    let grossDue60 = 0;
+    let grossDue90 = 0;
+
     for (const s of students) {
+      const risk = analyzed.find((x) => x.studentId === s.id);
+      const collectionProb = risk?.riskLevel === 'HIGH' ? 0.55 : risk?.riskLevel === 'MEDIUM' ? 0.8 : 0.95;
+
       for (const inst of s.installments) {
         if (inst.status !== 'PAID') {
           const due = new Date(inst.dueDate);
+          const rem = inst.remainingAmount || 0;
+          const weighted = Math.round(rem * collectionProb);
           if (due <= next30) {
-            // Weight expected collection by inverse risk
-            const risk = analyzed.find((x) => x.studentId === s.id);
-            const collectionProb = risk?.riskLevel === 'HIGH' ? 0.55 : risk?.riskLevel === 'MEDIUM' ? 0.8 : 0.95;
-            forecast30Day += Math.round((inst.remainingAmount || 0) * collectionProb);
+            grossDue30 += rem;
+            forecast30Day += weighted;
+          }
+          if (due <= next60) {
+            grossDue60 += rem;
+            forecast60Day += weighted;
+          }
+          if (due <= next90) {
+            grossDue90 += rem;
+            forecast90Day += weighted;
           }
         }
       }
     }
+
+    const cashflowSeries = [
+      { horizon: '0–30 Days', expectedRecovery: forecast30Day, grossScheduled: grossDue30 },
+      { horizon: '0–60 Days', expectedRecovery: forecast60Day, grossScheduled: grossDue60 },
+      { horizon: '0–90 Days', expectedRecovery: forecast90Day, grossScheduled: grossDue90 },
+    ];
+
+    // AI Anomaly & Duplicate Guard
+    const anomalies: Array<{
+      id: string;
+      type: 'DUPLICATE_UTR' | 'RAPID_DUPLICATE_PAYMENT' | 'HIGH_WAIVER_RATIO' | 'OVERPAYMENT_MISMATCH';
+      severity: 'HIGH' | 'MEDIUM';
+      title: string;
+      detail: string;
+      studentName: string;
+      rollNumber: string;
+    }> = [];
+
+    const utrMap = new Map<string, Array<{ studentName: string; rollNumber: string; amount: number; id: string }>>();
+    for (const s of students) {
+      const fullName = `${s.firstName} ${s.lastName}`.trim();
+      const sortedPays = [...s.payments].sort(
+        (a, b) => new Date(a.paymentDate).getTime() - new Date(b.paymentDate).getTime()
+      );
+
+      for (let i = 0; i < sortedPays.length; i++) {
+        const p = sortedPays[i];
+        const ref = (p.transactionRef || '').trim().toUpperCase();
+        if (ref && !['CASH-COUNTER', 'N/A', 'NA'].includes(ref)) {
+          const list = utrMap.get(ref) || [];
+          list.push({ studentName: fullName, rollNumber: s.rollNumber, amount: p.amount, id: p.id });
+          utrMap.set(ref, list);
+        }
+
+        if (i > 0) {
+          const prev = sortedPays[i - 1];
+          const diffMs = Math.abs(new Date(p.paymentDate).getTime() - new Date(prev.paymentDate).getTime());
+          if (diffMs < 5 * 60 * 1000 && p.amount === prev.amount) {
+            anomalies.push({
+              id: `rapid-${p.id}`,
+              type: 'RAPID_DUPLICATE_PAYMENT',
+              severity: 'MEDIUM',
+              title: 'Rapid Double-Charge Check',
+              detail: `Two identical ₹${p.amount.toLocaleString('en-IN')} payments within 5 minutes`,
+              studentName: fullName,
+              rollNumber: s.rollNumber,
+            });
+          }
+        }
+      }
+
+      const originalFee = s.totalAgreedFee + (s.scholarshipAmount || 0);
+      if (originalFee > 0 && (s.scholarshipAmount || 0) / originalFee > 0.35) {
+        anomalies.push({
+          id: `waiver-${s.id}`,
+          type: 'HIGH_WAIVER_RATIO',
+          severity: 'MEDIUM',
+          title: 'High Fee Waiver Ratio (>35%)',
+          detail: `₹${(s.scholarshipAmount || 0).toLocaleString('en-IN')} concession applied (${Math.round(
+            ((s.scholarshipAmount || 0) / originalFee) * 100
+          )}% of program fee)`,
+          studentName: fullName,
+          rollNumber: s.rollNumber,
+        });
+      }
+
+      const totalPaid = s.payments.reduce((acc, p) => acc + p.amount, 0);
+      if (totalPaid > s.totalAgreedFee + 1) {
+        anomalies.push({
+          id: `overpay-${s.id}`,
+          type: 'OVERPAYMENT_MISMATCH',
+          severity: 'HIGH',
+          title: 'Excess Overpayment Detected',
+          detail: `Paid ₹${totalPaid.toLocaleString('en-IN')} vs agreed ₹${s.totalAgreedFee.toLocaleString('en-IN')} — check refund`,
+          studentName: fullName,
+          rollNumber: s.rollNumber,
+        });
+      }
+    }
+
+    for (const [ref, hits] of utrMap.entries()) {
+      if (hits.length > 1) {
+        anomalies.push({
+          id: `utr-${ref}`,
+          type: 'DUPLICATE_UTR',
+          severity: 'HIGH',
+          title: `Duplicate UTR / Ref (${ref})`,
+          detail: `Same transaction reference used ${hits.length} times across ${hits.map((h) => h.rollNumber).join(', ')}`,
+          studentName: hits.map((h) => h.studentName).join(', '),
+          rollNumber: hits[0].rollNumber,
+        });
+      }
+    }
+
+    // AI Scholarship & Fee Concession Recommender
+    const scholarshipRecommendations = analyzed
+      .filter((s) => s.balanceRemaining >= 5000 && s.overdueAmount === 0 && s.paidPercent >= 25 && s.scholarshipAmount === 0)
+      .slice(0, 5)
+      .map((s) => {
+        const pct = s.paidPercent >= 70 ? 10 : 5;
+        const suggestedAmount = Math.min(s.balanceRemaining, Math.round((s.balanceRemaining * pct) / 100 / 500) * 500 || 2000);
+        return {
+          studentId: s.studentId,
+          name: s.name,
+          rollNumber: s.rollNumber,
+          courseCode: s.courseCode,
+          paidPercent: s.paidPercent,
+          balanceRemaining: s.balanceRemaining,
+          suggestedAmount,
+          suggestedNote:
+            s.paidPercent >= 70
+              ? 'AI Early-Clearance Merit Grant (Zero Overdue)'
+              : 'AI Timely-Payer Retention Concession',
+          aiRationale: `${s.paidPercent}% fee cleared on schedule with 0 overdue days — eligible for ₹${suggestedAmount.toLocaleString('en-IN')} early-settlement incentive.`,
+        };
+      });
 
     const highRiskCount = analyzed.filter((s) => s.riskLevel === 'HIGH').length;
     const mediumRiskCount = analyzed.filter((s) => s.riskLevel === 'MEDIUM').length;
@@ -207,7 +348,12 @@ router.get('/risk-insights', authenticate, requireAdmin, async (req: Authenticat
         lowRiskCount,
         atRiskRevenue,
         forecast30Day,
+        forecast60Day,
+        forecast90Day,
       },
+      cashflowSeries,
+      anomalies,
+      scholarshipRecommendations,
       students: analyzed,
     });
   } catch (err: any) {
@@ -264,11 +410,53 @@ router.post('/cfo-copilot', authenticate, requireAdmin, async (req: Authenticate
     const courseBreakdown = Array.from(byCourseMap.values());
     const topOverdue = analyzed.filter((s) => s.overdueAmount > 0).slice(0, 5);
 
+    // Payment method totals for Ask Your Ledger
+    const methodTotals: Record<string, number> = { UPI: 0, CASH: 0, BANK_TRANSFER: 0, ONLINE: 0 };
+    for (const s of students) {
+      for (const p of s.payments) {
+        methodTotals[p.paymentMethod] = (methodTotals[p.paymentMethod] || 0) + p.amount;
+      }
+    }
+
+    // Structured Natural-Language Ledger Filter ("Ask Your Ledger")
+    const qLower = parsed.data.question.toLowerCase();
+    const knownCodes = Array.from(new Set<string>(analyzed.map((s: any) => String(s.courseCode || '').toUpperCase())));
+    const matchedCourse = knownCodes.find((code) => qLower.includes(code.toLowerCase()) || (code.includes('BTECH') && qLower.includes('btech')));
+
+    let amountThreshold: number | null = null;
+    const numMatch = qLower.match(/(\d[\d,]*)\s*(k)?/);
+    if (numMatch) {
+      const base = parseInt(numMatch[1].replace(/,/g, ''), 10);
+      if (!Number.isNaN(base) && base >= 100) {
+        amountThreshold = numMatch[2] === 'k' ? base * 1000 : base;
+      } else if (!Number.isNaN(base) && numMatch[2] === 'k') {
+        amountThreshold = base * 1000;
+      }
+    }
+
+    let matchedStudents = analyzed.filter((s) => {
+      if (matchedCourse && s.courseCode.toUpperCase() !== matchedCourse) return false;
+      if (qLower.includes('overdue') && s.overdueAmount <= 0) return false;
+      if ((qLower.includes('high risk') || qLower.includes('defaulter')) && s.riskLevel !== 'HIGH') return false;
+      if ((qLower.includes('paid') || qLower.includes('cleared') || qLower.includes('no dues')) && !qLower.includes('pending') && !qLower.includes('due') && s.balanceRemaining > 0) return false;
+      if ((qLower.includes('due') || qLower.includes('pending') || qLower.includes('baaki')) && s.balanceRemaining <= 0) return false;
+      if (amountThreshold !== null) {
+        const targetVal = qLower.includes('overdue') ? s.overdueAmount : qLower.includes('paid') ? s.totalPaid : s.balanceRemaining;
+        if (targetVal < amountThreshold) return false;
+      }
+      return true;
+    });
+
+    if (matchedStudents.length === 0 && !matchedCourse && amountThreshold === null) {
+      matchedStudents = topOverdue;
+    }
+    matchedStudents = matchedStudents.slice(0, 12);
+
     const financeContext = `
 Live CampusPay Financial Ledger Snapshot:
 - Total Enrolled Students: ${analyzed.length}
 - Total Agreed Program Revenue: INR ${totalAgreed.toLocaleString('en-IN')}
-- Total Collected to Date: INR ${totalCollected.toLocaleString('en-IN')}
+- Total Collected to Date: INR ${totalCollected.toLocaleString('en-IN')} (UPI: INR ${methodTotals.UPI.toLocaleString('en-IN')}, Online: INR ${methodTotals.ONLINE.toLocaleString('en-IN')}, Bank Transfer: INR ${methodTotals.BANK_TRANSFER.toLocaleString('en-IN')}, Cash: INR ${methodTotals.CASH.toLocaleString('en-IN')})
 - Total Pending Balance: INR ${totalPending.toLocaleString('en-IN')}
 - Total Overdue Amount: INR ${totalOverdue.toLocaleString('en-IN')}
 - High-Risk Defaulters: ${highRiskStudents.length}
@@ -285,11 +473,7 @@ ${financeContext}`,
       parsed.data.question
     );
 
-    const fallbackAnswer = `Based on live college records (${analyzed.length} students): Total Collected is ₹${totalCollected.toLocaleString('en-IN')}, Pending Dues stand at ₹${totalPending.toLocaleString('en-IN')}, and Overdue Amount is ₹${totalOverdue.toLocaleString('en-IN')}. ${
-      topOverdue[0]
-        ? `Highest priority follow-up: ${topOverdue[0].name} (${topOverdue[0].courseCode}) with ₹${topOverdue[0].overdueAmount.toLocaleString('en-IN')} overdue.`
-        : 'All student accounts are currently in good standing.'
-    }`;
+    const fallbackAnswer = `Based on live college records (${analyzed.length} students): Total Collected is ₹${totalCollected.toLocaleString('en-IN')} (UPI: ₹${methodTotals.UPI.toLocaleString('en-IN')}, Online: ₹${methodTotals.ONLINE.toLocaleString('en-IN')}), Pending Dues stand at ₹${totalPending.toLocaleString('en-IN')}, and Overdue Amount is ₹${totalOverdue.toLocaleString('en-IN')}. Matched ${matchedStudents.length} student record(s) below.`;
 
     res.json({
       answer: aiAnswer || fallbackAnswer,
@@ -299,9 +483,11 @@ ${financeContext}`,
         totalPending,
         totalOverdue,
         highRiskCount: highRiskStudents.length,
+        methodTotals,
         courseBreakdown,
       },
       topOverdue,
+      matchedStudents,
     });
   } catch (err) {
     res.status(500).json({ error: 'AI Finance Copilot could not process this query.' });
@@ -642,6 +828,513 @@ router.get('/export-csv', authenticate, requireAdmin, async (req: AuthenticatedR
     res.send(csv);
   } catch {
     res.status(500).json({ error: 'Failed to export CSV report.' });
+  }
+});
+
+// ─── 7. AUTOMATED LATE-FINE ENGINE & PRINCIPAL WAIVER ─────────────────────────
+router.post('/apply-late-fines', authenticate, requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const perDayFine = Math.max(10, Math.min(500, Number(req.body?.perDayFine || 50)));
+    const maxCap = Math.max(100, Math.min(10000, Number(req.body?.maxCap || 1000)));
+    const now = new Date();
+
+    const overdueInstallments = await prisma.feeInstallment.findMany({
+      where: {
+        status: { not: 'PAID' },
+        dueDate: { lt: now },
+      },
+      include: {
+        student: { select: { id: true, firstName: true, lastName: true, rollNumber: true } },
+      },
+    });
+
+    let updatedCount = 0;
+    let totalLateFinesAdded = 0;
+    const affectedStudentIds = new Set<string>();
+
+    for (const inst of overdueInstallments) {
+      const daysOverdue = Math.max(1, Math.floor((now.getTime() - new Date(inst.dueDate).getTime()) / (1000 * 60 * 60 * 24)));
+      const computedFine = Math.min(maxCap, daysOverdue * perDayFine);
+      await prisma.feeInstallment.update({
+        where: { id: inst.id },
+        data: {
+          lateFine: computedFine,
+          lateFineNote: `Auto late fine (${daysOverdue}d overdue @ ₹${perDayFine}/day, cap ₹${maxCap})`,
+          status: inst.paidAmount > 0 ? 'PARTIAL' : 'OVERDUE',
+        },
+      });
+      updatedCount++;
+      totalLateFinesAdded += computedFine;
+      affectedStudentIds.add(inst.studentId);
+    }
+
+    res.json({
+      updatedCount,
+      affectedStudentsCount: affectedStudentIds.size,
+      totalLateFinesAdded,
+      message: `Evaluated ${updatedCount} overdue installment(s) across ${affectedStudentIds.size} student(s) (Total active fines: ₹${totalLateFinesAdded.toLocaleString('en-IN')}).`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to apply automated late fines.' });
+  }
+});
+
+router.post('/waive-late-fine', authenticate, requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const installmentId = String(req.body?.installmentId || '');
+    const reason = String(req.body?.reason || 'Principal Discretionary Waiver').trim();
+    if (!installmentId) {
+      res.status(400).json({ error: 'Installment ID is required.' });
+      return;
+    }
+
+    const updated = await prisma.feeInstallment.update({
+      where: { id: installmentId },
+      data: {
+        lateFine: 0,
+        lateFineNote: `Waived by ${req.user?.name || 'Admin'}: ${reason}`,
+      },
+    });
+
+    res.json({
+      message: `Late fine waived for ${updated.title}.`,
+      installment: updated,
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to waive late fine.' });
+  }
+});
+
+// ─── 8. PUBLIC QR "NO-DUES" / EXAM HALL-TICKET CLEARANCE VERIFICATION ──────────
+router.get('/verify-no-dues/:rollNumber', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const roll = String(req.params.rollNumber || '').trim().toUpperCase();
+    const student = await prisma.student.findUnique({
+      where: { rollNumber: roll },
+      include: {
+        course: true,
+        payments: { where: { status: 'SUCCESS' } },
+        installments: true,
+      },
+    });
+
+    if (!student) {
+      res.status(404).json({ valid: false, message: 'Student roll number not found in CampusPay ERP.' });
+      return;
+    }
+
+    const totalPaid = student.payments.reduce((s, p) => s + p.amount, 0);
+    const balanceRemaining = Math.max(0, student.totalAgreedFee - totalPaid);
+    const totalLateFine = student.installments
+      .filter((i) => i.status !== 'PAID')
+      .reduce((s, i) => s + (i.lateFine || 0), 0);
+    const clearanceStatus = balanceRemaining <= 0 && totalLateFine <= 0 ? 'CLEARED' : 'PENDING';
+
+    res.json({
+      valid: true,
+      clearanceStatus,
+      studentName: `${student.firstName} ${student.lastName}`.trim(),
+      rollNumber: student.rollNumber,
+      admissionNumber: student.admissionNumber,
+      course: `${student.course.name} (${student.course.code})`,
+      currentSemester: student.currentSemester,
+      academicYear: student.academicYear,
+      totalAgreedFee: student.totalAgreedFee,
+      totalPaid,
+      balanceRemaining,
+      totalLateFine,
+      verifiedAt: new Date().toISOString(),
+    });
+  } catch {
+    res.status(500).json({ valid: false, message: 'No-Dues verification service error.' });
+  }
+});
+
+// ─── 9. SHAREABLE PARENT PAYMENT LINK & PUBLIC CHECKOUT ───────────────────────
+async function ensureParentPayToken(studentId: string): Promise<string | null> {
+  const s = await prisma.student.findUnique({ where: { id: studentId } });
+  if (!s) return null;
+  if (s.parentPayToken) return s.parentPayToken;
+  const token = `CP-${s.rollNumber.toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  await prisma.student.update({
+    where: { id: s.id },
+    data: { parentPayToken: token },
+  });
+  return token;
+}
+
+router.post('/parent-pay-link', authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const targetStudentId =
+      req.user?.role === 'STUDENT'
+        ? req.user.studentId
+        : String(req.body?.studentId || '');
+    if (!targetStudentId) {
+      res.status(400).json({ error: 'Student ID is required.' });
+      return;
+    }
+    const token = await ensureParentPayToken(targetStudentId);
+    if (!token) {
+      res.status(404).json({ error: 'Student not found.' });
+      return;
+    }
+    res.json({ token, path: `/parent-pay/${token}` });
+  } catch {
+    res.status(500).json({ error: 'Failed to generate Parent Pay Link.' });
+  }
+});
+
+router.get('/parent-pay/:token', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token || '').trim().toUpperCase();
+    const student = await prisma.student.findUnique({
+      where: { parentPayToken: token },
+      include: {
+        course: true,
+        payments: { where: { status: 'SUCCESS' } },
+        installments: { orderBy: [{ semesterNumber: 'asc' }, { installmentNumber: 'asc' }] },
+      },
+    });
+    if (!student) {
+      res.status(404).json({ error: 'Invalid or expired Parent Payment Link.' });
+      return;
+    }
+
+    const totalPaid = student.payments.reduce((s, p) => s + p.amount, 0);
+    const balanceRemaining = Math.max(0, student.totalAgreedFee - totalPaid);
+    const pendingInstallments = student.installments.filter((i) => i.status !== 'PAID');
+
+    res.json({
+      token,
+      studentId: student.id,
+      studentName: `${student.firstName} ${student.lastName}`.trim(),
+      rollNumber: student.rollNumber,
+      guardianName: student.guardianName,
+      courseCode: student.course.code,
+      courseName: student.course.name,
+      currentSemester: student.currentSemester,
+      academicYear: student.academicYear,
+      totalAgreedFee: student.totalAgreedFee,
+      totalPaid,
+      balanceRemaining,
+      feeHeadsBreakdown: {
+        tuitionPerSem: student.course.semesterFee,
+        examFeePerSem: student.course.examFeePerSem,
+        libraryFeePerSem: student.course.libraryFeePerSem,
+        hostelFeePerSem: student.hostelOpted ? student.course.hostelFeePerSem || 18000 : 0,
+        busFeePerSem: student.transportOpted ? student.busFeePerSem : 0,
+        admissionFee: student.course.admissionFee,
+        cautionDeposit: student.course.cautionDeposit ?? 2500,
+      },
+      pendingInstallments,
+      paymentPolicy: computeStudentPaymentPolicy(student),
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to load Parent Pay Link details.' });
+  }
+});
+
+const parentPayCheckoutSchema = z.object({
+  amount: z.number().positive('Amount must be greater than 0'),
+  paymentMethod: z.enum(['UPI', 'ONLINE', 'BANK_TRANSFER']).default('UPI'),
+  transactionRef: z.string().optional(),
+  installmentId: z.string().uuid().optional(),
+  paymentPlan: z.enum(['INSTALLMENT', 'ANNUAL_1_YEAR']).optional(),
+});
+
+router.post('/parent-pay/:token/checkout', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token || '').trim().toUpperCase();
+    const student = await prisma.student.findUnique({ where: { parentPayToken: token } });
+    if (!student) {
+      res.status(404).json({ error: 'Invalid or expired Parent Payment Link.' });
+      return;
+    }
+
+    const parsed = parentPayCheckoutSchema.safeParse({
+      ...req.body,
+      amount: Number(req.body?.amount),
+    });
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0].message });
+      return;
+    }
+
+    const result = await processStudentPayment({
+      studentId: student.id,
+      amount: parsed.data.amount,
+      paymentMethod: parsed.data.paymentMethod,
+      transactionRef: parsed.data.transactionRef,
+      installmentId: parsed.data.installmentId,
+      paymentPlan: parsed.data.paymentPlan,
+      enforceStudentPolicy: true,
+      notes:
+        parsed.data.paymentPlan === 'ANNUAL_1_YEAR'
+          ? '1-Year Annual Fee Paid via Shareable Parent Quick-Pay Link'
+          : 'Paid via Shareable Parent Quick-Pay Link',
+      recordedBy: `Parent Quick-Pay (${student.guardianName})`,
+    });
+
+    res.status(201).json(result);
+  } catch (err: any) {
+    if (err instanceof PaymentPolicyError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    res.status(500).json({ error: 'Parent payment checkout failed.' });
+  }
+});
+
+// ─── 10. QR SCAN-TO-PAY MOBILE SIMULATION SESSIONS (NON-REAL PAYMENT) ─────────
+function readPublicQrOrigin(): string {
+  if (process.env.PUBLIC_QR_ORIGIN) return process.env.PUBLIC_QR_ORIGIN.trim().replace(/\/$/, '');
+  try {
+    const originFile = path.resolve(process.cwd(), '.public-qr-origin');
+    if (fs.existsSync(originFile)) {
+      const val = fs.readFileSync(originFile, 'utf-8').trim().replace(/\/$/, '');
+      if (val.startsWith('http')) return val;
+    }
+  } catch {}
+  return '';
+}
+
+function getLanIpv4(): string {
+  const nets = os.networkInterfaces();
+  const candidates: Array<{ name: string; address: string }> = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        candidates.push({ name, address: net.address });
+      }
+    }
+  }
+  const wifi = candidates.find((c) => /wi-fi|wlan|wireless/i.test(c.name));
+  if (wifi) return wifi.address;
+  const lan = candidates.find((c) => c.address.startsWith('192.168.') || c.address.startsWith('10.'));
+  return lan?.address || candidates[0]?.address || 'localhost';
+}
+
+const createQrSessionSchema = z.object({
+  studentId: z.string().uuid(),
+  installmentId: z.string().uuid().optional(),
+  suggestedAmount: z.number().positive(),
+});
+
+router.post('/qr-session', authenticate, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const parsed = createQrSessionSchema.safeParse({
+      ...req.body,
+      suggestedAmount: Number(req.body?.suggestedAmount || 0),
+    });
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0].message });
+      return;
+    }
+
+    if (req.user?.role === 'STUDENT' && req.user.studentId !== parsed.data.studentId) {
+      res.status(403).json({ error: 'Unauthorized student QR session.' });
+      return;
+    }
+
+    const token = `QR-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    const session = await prisma.qrPaySession.create({
+      data: {
+        token,
+        studentId: parsed.data.studentId,
+        installmentId: parsed.data.installmentId || null,
+        suggestedAmount: parsed.data.suggestedAmount,
+        status: 'WAITING',
+        expiresAt,
+      },
+    });
+
+    res.status(201).json({
+      session,
+      lanIp: getLanIpv4(),
+      publicOrigin: readPublicQrOrigin(),
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to initialize QR payment session.' });
+  }
+});
+
+router.get('/qr-session/:token', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token || '').trim().toUpperCase();
+    const session = await prisma.qrPaySession.findUnique({ where: { token } });
+    if (!session) {
+      res.status(404).json({ error: 'QR session not found.' });
+      return;
+    }
+
+    const student = await prisma.student.findUnique({
+      where: { id: session.studentId },
+      include: {
+        course: { select: { code: true, name: true } },
+        payments: { where: { status: 'SUCCESS' }, select: { amount: true } },
+      },
+    });
+    if (!student) {
+      res.status(404).json({ error: 'Student not found for QR session.' });
+      return;
+    }
+
+    const totalPaid = student.payments.reduce((s, p) => s + p.amount, 0);
+    const balanceRemaining = Math.max(0, student.totalAgreedFee - totalPaid);
+    const isExpired = session.status !== 'PAID' && new Date(session.expiresAt) < new Date();
+
+    let receipt = null;
+    if (session.receiptId) {
+      receipt = await prisma.receipt.findUnique({ where: { id: session.receiptId } });
+    }
+
+    res.json({
+      token: session.token,
+      publicOrigin: readPublicQrOrigin(),
+      status: isExpired ? 'EXPIRED' : session.status,
+      suggestedAmount: session.suggestedAmount,
+      paidAmount: session.paidAmount,
+      appName: session.appName,
+      receiptId: session.receiptId,
+      receiptNumber: session.receiptNumber,
+      receipt,
+      expiresAt: session.expiresAt,
+      student: {
+        id: student.id,
+        name: `${student.firstName} ${student.lastName}`.trim(),
+        rollNumber: student.rollNumber,
+        email: student.email,
+        courseCode: student.course.code,
+        courseName: student.course.name,
+        currentSemester: student.currentSemester,
+        totalAgreedFee: student.totalAgreedFee,
+        totalPaid,
+        balanceRemaining,
+      },
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to load QR session.' });
+  }
+});
+
+router.post('/qr-session/:token/scanned', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token || '').trim().toUpperCase();
+    const session = await prisma.qrPaySession.findUnique({ where: { token } });
+    if (!session) {
+      res.status(404).json({ error: 'QR session not found.' });
+      return;
+    }
+    if (session.status === 'WAITING') {
+      const updated = await prisma.qrPaySession.update({
+        where: { token },
+        data: { status: 'SCANNED', scannedAt: new Date() },
+      });
+      res.json(updated);
+      return;
+    }
+    res.json(session);
+  } catch {
+    res.status(500).json({ error: 'Failed to mark QR session scanned.' });
+  }
+});
+
+const qrConfirmSchema = z.object({
+  amount: z.number().positive('Please enter a valid payment amount greater than 0'),
+  appName: z.string().default('UPI Demo'),
+  paymentPlan: z.enum(['INSTALLMENT', 'ANNUAL_1_YEAR']).optional(),
+});
+
+router.post('/qr-session/:token/confirm', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token || '').trim().toUpperCase();
+    const session = await prisma.qrPaySession.findUnique({ where: { token } });
+    if (!session) {
+      res.status(404).json({ error: 'QR payment session not found.' });
+      return;
+    }
+    if (session.status === 'PAID') {
+      res.status(400).json({ error: 'This QR payment session has already been completed.' });
+      return;
+    }
+    if (new Date(session.expiresAt) < new Date()) {
+      res.status(400).json({ error: 'QR session expired. Please generate a fresh QR code on screen.' });
+      return;
+    }
+
+    const parsed = qrConfirmSchema.safeParse({
+      ...req.body,
+      amount: Number(req.body?.amount),
+    });
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.errors[0].message });
+      return;
+    }
+
+    const student = await prisma.student.findUnique({
+      where: { id: session.studentId },
+      include: { payments: { where: { status: 'SUCCESS' }, select: { amount: true } } },
+    });
+    if (!student) {
+      res.status(404).json({ error: 'Student not found.' });
+      return;
+    }
+
+    const totalPaid = student.payments.reduce((s, p) => s + p.amount, 0);
+    const balanceRemaining = Math.max(0, student.totalAgreedFee - totalPaid);
+    if (balanceRemaining <= 0) {
+      res.status(400).json({ error: 'Student fee is already 100% cleared.' });
+      return;
+    }
+    if (parsed.data.amount > balanceRemaining) {
+      res.status(400).json({
+        error: `Entered amount ₹${parsed.data.amount.toLocaleString('en-IN')} exceeds remaining balance ₹${balanceRemaining.toLocaleString('en-IN')}.`,
+      });
+      return;
+    }
+
+    const simRef = `QR-DEMO-${Date.now().toString().slice(-8)}`;
+    const result = await processStudentPayment({
+      studentId: session.studentId,
+      amount: parsed.data.amount,
+      paymentMethod: 'UPI',
+      transactionRef: simRef,
+      installmentId: session.installmentId || undefined,
+      paymentPlan: parsed.data.paymentPlan,
+      enforceStudentPolicy: true,
+      notes:
+        parsed.data.paymentPlan === 'ANNUAL_1_YEAR'
+          ? `1-Year Annual Fee via Simulated Mobile QR (${parsed.data.appName} - No Real Money)`
+          : `Simulated Mobile QR Payment (${parsed.data.appName} - No Real Money)`,
+      recordedBy: `Mobile QR Scan Demo (${parsed.data.appName})`,
+    });
+
+    if (!result) {
+      res.status(500).json({ error: 'Failed to process simulated QR payment.' });
+      return;
+    }
+
+    await prisma.qrPaySession.update({
+      where: { token },
+      data: {
+        status: 'PAID',
+        paidAmount: parsed.data.amount,
+        appName: parsed.data.appName,
+        receiptId: result.receipt.id,
+        receiptNumber: result.receipt.receiptNumber,
+        paidAt: new Date(),
+      },
+    });
+
+    res.status(201).json(result);
+  } catch (err: any) {
+    if (err instanceof PaymentPolicyError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    res.status(500).json({ error: 'Failed to confirm simulated QR payment.' });
   }
 });
 

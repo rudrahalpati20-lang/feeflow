@@ -52,4 +52,4 @@ EXPOSE 5001
 
 # Sync schema to Neon PostgreSQL, auto-seed on first boot, and start FeeFlow
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["sh", "-c", "bunx prisma db push --skip-generate && bun run src/seedIfEmpty.ts && bun run src/index.ts"]
+CMD ["sh", "-c", "bunx prisma db push --skip-generate --accept-data-loss && bun run src/seedIfEmpty.ts && bun run src/index.ts"]

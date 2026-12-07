@@ -64,7 +64,8 @@ export const AdminDashboard: React.FC = () => {
     setCfoLoading(false);
   };
 
-  const COLORS = ['#4f46e5', '#06b6d4', '#10b981', '#8b5cf6'];
+  // Orange Primary + Pastel Purple, Blue, Yellow & Green secondary chart palette
+  const COLORS = ['#F97316', '#A78BFA', '#60A5FA', '#4ADE80', '#FBBF24'];
 
   if (isLoading) {
     return (
@@ -93,18 +94,18 @@ export const AdminDashboard: React.FC = () => {
         <div className="flex items-center gap-3">
           <Link
             to="/admin/enquiries"
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold shadow-xs transition-all hover:scale-[1.02]"
+            className="ff-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs shadow-xs"
           >
-            <Mail className="w-4 h-4 text-slate-700" />
+            <Mail className="w-4 h-4 text-[#575049]" />
             <span>Student Enquiry (Helpdesk)</span>
-            <span className="text-[9px] font-bold px-1.5 py-0.2 bg-emerald-100 text-emerald-800 rounded">
+            <span className="text-[9px] font-bold px-2 py-0.5 bg-[#DCFCE7] text-[#15803D] rounded-full">
               Tickets
             </span>
           </Link>
 
           <button
             onClick={() => setIsPaymentModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition-all hover:scale-[1.02] cursor-pointer"
+            className="ff-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Record Payment</span>
@@ -112,15 +113,15 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Key Metric Cards */}
+      {/* 4 Key Metric Cards (Pastel Purple, Green, Blue, Yellow accents) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
           title="Total Students"
           value={stats?.totalStudents || 0}
           subtitle="Enrolled active learners"
           icon={Users}
-          iconBgColor="bg-slate-100"
-          iconColor="text-slate-800"
+          iconBgColor="bg-[#EDE9FE]"
+          iconColor="text-[#6D28D9]"
           trend={{ value: '+12%', isPositive: true, label: 'this semester' }}
         />
 
@@ -129,8 +130,8 @@ export const AdminDashboard: React.FC = () => {
           value={`₹${(stats?.totalCollected || 0).toLocaleString('en-IN')}`}
           subtitle="Realized revenue"
           icon={CreditCard}
-          iconBgColor="bg-emerald-50"
-          iconColor="text-emerald-700"
+          iconBgColor="bg-[#DCFCE7]"
+          iconColor="text-[#15803D]"
           trend={{ value: 'Realized', isPositive: true, label: 'deposited' }}
         />
 
@@ -139,8 +140,8 @@ export const AdminDashboard: React.FC = () => {
           value={`₹${(stats?.totalPending || 0).toLocaleString('en-IN')}`}
           subtitle="Expected balance dues"
           icon={Clock}
-          iconBgColor="bg-slate-100"
-          iconColor="text-slate-700"
+          iconBgColor="bg-[#E0F2FE]"
+          iconColor="text-[#0369A1]"
           trend={{ value: 'Scheduled', isPositive: true, label: 'installments' }}
         />
 
@@ -149,32 +150,32 @@ export const AdminDashboard: React.FC = () => {
           value={`₹${(stats?.totalOverdue || 0).toLocaleString('en-IN')}`}
           subtitle={`${stats?.overdueInstallmentsCount || 0} overdue installments`}
           icon={AlertTriangle}
-          iconBgColor="bg-rose-50"
-          iconColor="text-rose-700"
+          iconBgColor="bg-[#FEF3C7]"
+          iconColor="text-[#B45309]"
           trend={{ value: 'Urgent', isPositive: false, label: 'past due dates' }}
         />
       </div>
 
       {/* AI Finance CFO Copilot & Risk Radar Strip */}
-      <div className="bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg border border-indigo-800/60 space-y-4">
+      <div className="bg-[#121110] text-white rounded-3xl p-5 sm:p-6 shadow-elevated border border-white/10 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
-              <BrainCircuit className="w-5 h-5 text-emerald-400" />
+            <div className="w-10 h-10 rounded-full bg-orange-500/20 border border-orange-500/30 flex items-center justify-center shrink-0">
+              <BrainCircuit className="w-5 h-5 text-orange-400" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-black tracking-tight">AI Finance CFO &amp; Defaulter Predictor</h3>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7]/15 text-[#86EFAC] text-[10px] font-bold">
                   30-Day Forecast: ₹{(riskData?.summary?.forecast30Day || 0).toLocaleString('en-IN')}
                 </span>
                 {(riskData?.summary?.highRiskCount || 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 text-[10px] font-bold">
                     {riskData.summary.highRiskCount} High-Risk
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-white/60 mt-0.5">
                 Ask any fee analytics question directly on live ledger data, or inspect AI risk scores &amp; Smart EMI splits
               </p>
             </div>
@@ -182,9 +183,9 @@ export const AdminDashboard: React.FC = () => {
 
           <Link
             to="/admin/ai-finance"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-900 hover:bg-slate-100 rounded-xl text-xs font-bold shrink-0 self-start lg:self-auto transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#FFFDF9] text-[#181512] hover:bg-[#F3ECE1] rounded-full text-xs font-bold shrink-0 self-start lg:self-auto transition-colors"
           >
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+            <TrendingUp className="w-3.5 h-3.5 text-orange-500" />
             <span>Open AI Risk Radar</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -202,12 +203,12 @@ export const AdminDashboard: React.FC = () => {
             value={cfoQuery}
             onChange={(e) => setCfoQuery(e.target.value)}
             placeholder="Ask AI CFO e.g. 'Which course has the highest overdue fees?'"
-            className="flex-1 px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            className="flex-1 px-4 py-2.5 rounded-full bg-white/10 border border-white/15 text-xs text-white placeholder-white/45 focus:outline-none focus:ring-2 focus:ring-orange-400"
           />
           <button
             type="submit"
             disabled={cfoLoading || !cfoQuery.trim()}
-            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black rounded-xl text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+            className="ff-btn-primary px-5 py-2.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{cfoLoading ? 'Analyzing...' : 'Ask AI CFO'}</span>
@@ -247,14 +248,14 @@ export const AdminDashboard: React.FC = () => {
                 <Tooltip
                   formatter={(val: any) => [`₹${Number(val).toLocaleString('en-IN')}`, 'Collected']}
                   contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderRadius: '8px',
+                    backgroundColor: '#121110',
+                    borderRadius: '14px',
                     color: '#fff',
                     border: 'none',
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="collected" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="collected" fill="#F97316" radius={[10, 10, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

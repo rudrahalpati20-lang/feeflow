@@ -220,3 +220,16 @@ export function generateReceiptPdfStream(receipt: ReceiptData): PDFKit.PDFDocume
   doc.end();
   return doc;
 }
+
+/**
+ * Generates an official Fee Receipt PDF as an in-memory Buffer (for email attachments).
+ */
+export function generateReceiptPdfBuffer(receipt: ReceiptData): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = generateReceiptPdfStream(receipt);
+    const chunks: Buffer[] = [];
+    doc.on('data', (chunk: Buffer | Uint8Array) => chunks.push(Buffer.from(chunk)));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+}

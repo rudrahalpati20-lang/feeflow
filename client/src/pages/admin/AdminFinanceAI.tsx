@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { Pagination } from '../../components/Pagination';
 import {
   Sparkles,
   BrainCircuit,
@@ -13,15 +14,35 @@ import {
   Split,
   XCircle,
   ShieldCheck,
+  ShieldAlert,
+  Clock,
+  Award,
   X,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 
 export const AdminFinanceAI: React.FC = () => {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState('');
-  const [copilotHistory, setCopilotHistory] = useState<Array<{ q: string; a: string }>>([]);
+  const [copilotHistory, setCopilotHistory] = useState<
+    Array<{ q: string; a: string; matchedStudents?: any[] }>
+  >([]);
   const [riskFilter, setRiskFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL');
   const [toast, setToast] = useState<string | null>(null);
+  const [perDayFine, setPerDayFine] = useState('50');
+  const [fineCap, setFineCap] = useState('1000');
+  const [riskPage, setRiskPage] = useState(1);
+  const [emiPage, setEmiPage] = useState(1);
+  const riskLimit = 8;
+  const emiLimit = 5;
 
   // Scholarship / Concession Modal state
   const [concessionStudent, setConcessionStudent] = useState<any | null>(null);
@@ -41,8 +62,21 @@ export const AdminFinanceAI: React.FC = () => {
   const copilotMutation = useMutation({
     mutationFn: (q: string) => api.askCfoCopilot(q),
     onSuccess: (res, q) => {
-      setCopilotHistory((prev) => [{ q, a: res.answer }, ...prev]);
+      setCopilotHistory((prev) => [
+        { q, a: res.answer, matchedStudents: res.matchedStudents || [] },
+        ...prev,
+      ]);
       setQuestion('');
+    },
+  });
+
+  const applyLateFineMutation = useMutation({
+    mutationFn: () =>
+      api.applyLateFines({ perDayFine: Number(perDayFine) || 50, maxCap: Number(fineCap) || 1000 }),
+    onSuccess: (res) => {
+      setToast(res.message);
+      queryClient.invalidateQueries({ queryKey: ['financeRiskInsights'] });
+      setTimeout(() => setToast(null), 5000);
     },
   });
 
@@ -91,14 +125,26 @@ export const AdminFinanceAI: React.FC = () => {
     lowRiskCount: 0,
     atRiskRevenue: 0,
     forecast30Day: 0,
+    forecast60Day: 0,
+    forecast90Day: 0,
   };
+  const cashflowSeries = riskData?.cashflowSeries || [];
+  const anomalies = riskData?.anomalies || [];
+  const scholarshipRecommendations = riskData?.scholarshipRecommendations || [];
   const students = (riskData?.students || []).filter((s: any) =>
     riskFilter === 'ALL' ? true : s.riskLevel === riskFilter
   );
+  const riskTotalPages = Math.max(1, Math.ceil(students.length / riskLimit));
+  const safeRiskPage = Math.min(riskPage, riskTotalPages);
+  const paginatedStudents = students.slice((safeRiskPage - 1) * riskLimit, safeRiskPage * riskLimit);
+
+  const emiTotalPages = Math.max(1, Math.ceil(emiRequests.length / emiLimit));
+  const safeEmiPage = Math.min(emiPage, emiTotalPages);
+  const paginatedEmiRequests = emiRequests.slice((safeEmiPage - 1) * emiLimit, safeEmiPage * emiLimit);
 
   const quickPrompts = [
     'Which course has the highest overdue fees?',
-    'Who are the top high-risk defaulters right now?',
+    'BCA me kis-kis ka 15000 se zyada due hai?',
     'Summarize our total collected vs pending revenue.',
   ];
 
@@ -107,21 +153,21 @@ export const AdminFinanceAI: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full mb-1.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-700 bg-[#FFF4EB] border border-orange-200 px-3 py-1 rounded-full mb-2">
             <BrainCircuit className="w-3.5 h-3.5" />
             <span>Core Fee Intelligence</span>
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h2 className="text-2xl font-black text-[#181512] tracking-tight">
             AI Finance CFO, Risk Radar &amp; Smart EMI
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#6E655D] mt-0.5">
             AI-powered cashflow forecasting, defaulter prediction, custom EMI underwriting &amp; scholarship waivers
           </p>
         </div>
 
         <button
           onClick={handleDownloadCsv}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition-all self-start sm:self-auto cursor-pointer"
+          className="ff-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs self-start sm:self-auto cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <span>Export Audit CSV</span>
@@ -176,15 +222,15 @@ export const AdminFinanceAI: React.FC = () => {
       </div>
 
       {/* Principal AI Finance CFO Copilot */}
-      <div className="bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 text-white rounded-3xl p-6 shadow-lg border border-indigo-800/60 space-y-4">
+      <div className="bg-[#121110] text-white rounded-3xl p-6 shadow-elevated border border-white/10 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-emerald-400" />
+            <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-orange-400" />
             </div>
             <div>
               <h3 className="text-base font-black tracking-tight">AI Finance CFO Copilot</h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-white/60">
                 Ask any financial, course-wise pending, or defaulter question grounded in live ledger records
               </p>
             </div>
@@ -198,7 +244,7 @@ export const AdminFinanceAI: React.FC = () => {
               type="button"
               onClick={() => copilotMutation.mutate(qp)}
               disabled={copilotMutation.isPending}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-slate-200 font-medium transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white/85 font-medium transition-colors cursor-pointer"
             >
               {qp}
             </button>
@@ -217,12 +263,12 @@ export const AdminFinanceAI: React.FC = () => {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask AI CFO e.g. 'Which BCA students have overdue fees?'"
-            className="flex-1 px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            className="flex-1 px-4 py-2.5 rounded-full bg-white/10 border border-white/15 text-xs text-white placeholder-white/45 focus:outline-none focus:ring-2 focus:ring-orange-400"
           />
           <button
             type="submit"
             disabled={copilotMutation.isPending || !question.trim()}
-            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black rounded-xl text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className="ff-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{copilotMutation.isPending ? 'Analyzing...' : 'Ask CFO'}</span>
@@ -230,15 +276,249 @@ export const AdminFinanceAI: React.FC = () => {
         </form>
 
         {copilotHistory.length > 0 && (
-          <div className="space-y-3 pt-2 max-h-64 overflow-y-auto">
+          <div className="space-y-3 pt-2 max-h-96 overflow-y-auto">
             {copilotHistory.map((item, idx) => (
-              <div key={idx} className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-1.5">
+              <div key={idx} className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-2.5">
                 <p className="text-[11px] font-bold text-emerald-400">Q: {item.q}</p>
                 <p className="text-xs text-slate-200 whitespace-pre-line leading-relaxed">{item.a}</p>
+                {item.matchedStudents && item.matchedStudents.length > 0 && (
+                  <div className="mt-2 bg-white/10 rounded-xl border border-white/10 overflow-hidden">
+                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-orange-300 border-b border-white/10">
+                      Ask Your Ledger • Matched Records ({item.matchedStudents.length})
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="text-slate-400 border-b border-white/10">
+                          <tr>
+                            <th className="py-1.5 px-3">Student</th>
+                            <th className="py-1.5 px-3">Course</th>
+                            <th className="py-1.5 px-3">Paid</th>
+                            <th className="py-1.5 px-3">Pending</th>
+                            <th className="py-1.5 px-3">Overdue</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-slate-200">
+                          {item.matchedStudents.map((ms: any) => (
+                            <tr key={ms.studentId}>
+                              <td className="py-1.5 px-3 font-semibold">{ms.name} ({ms.rollNumber})</td>
+                              <td className="py-1.5 px-3">{ms.courseCode}</td>
+                              <td className="py-1.5 px-3 text-emerald-300">₹{ms.totalPaid.toLocaleString('en-IN')}</td>
+                              <td className="py-1.5 px-3 font-bold">₹{ms.balanceRemaining.toLocaleString('en-IN')}</td>
+                              <td className="py-1.5 px-3 text-rose-300">₹{ms.overdueAmount.toLocaleString('en-IN')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         )}
+        <Pagination
+          currentPage={safeEmiPage}
+          totalPages={emiTotalPages}
+          totalItems={emiRequests.length}
+          limit={emiLimit}
+          onPageChange={setEmiPage}
+        />
+      </div>
+
+      {/* 30/60/90-Day Cashflow Forecast + AI Anomaly & Duplicate Guard */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-[#181512] flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-orange-500" />
+                <span>30 / 60 / 90-Day Cashflow Forecast</span>
+              </h3>
+              <p className="text-xs text-[#6E655D]">
+                Expected risk-weighted recovery vs gross scheduled installments
+              </p>
+            </div>
+            <div className="text-right text-[11px] font-bold text-orange-700 bg-[#FFF4EB] border border-orange-200 px-3 py-1 rounded-full">
+              90d: ₹{summary.forecast90Day.toLocaleString('en-IN')}
+            </div>
+          </div>
+
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cashflowSeries}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="horizon" axisLine={false} tickLine={false} fontSize={11} />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  fontSize={11}
+                  tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
+                />
+                <Tooltip
+                  formatter={(v: any) => `₹${Number(v).toLocaleString('en-IN')}`}
+                  contentStyle={{ borderRadius: '12px', fontSize: '12px' }}
+                />
+                <Bar dataKey="expectedRecovery" name="AI Expected Recovery" fill="#F97316" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="grossScheduled" name="Gross Scheduled Due" fill="#A78BFA" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* AI Anomaly & Duplicate Guard */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-rose-600" />
+                <span>AI Anomaly &amp; Duplicate Guard</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Scans duplicate UTR references, rapid double charges, &amp; excessive waivers
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                anomalies.length === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+              }`}
+            >
+              {anomalies.length === 0 ? 'Ledger Clean' : `${anomalies.length} Alert(s)`}
+            </span>
+          </div>
+
+          {anomalies.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center space-y-1.5">
+              <ShieldCheck className="w-8 h-8 text-emerald-600 mx-auto" />
+              <p className="text-xs font-bold text-emerald-900">Zero Duplicate UTRs or Payment Mismatches</p>
+              <p className="text-[11px] text-emerald-700">
+                All recorded transactions, concession ratios, and ledger balances passed automated AI audit checks.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-52 overflow-y-auto">
+              {anomalies.map((an: any) => (
+                <div
+                  key={an.id}
+                  className={`p-3 rounded-xl border text-xs ${
+                    an.severity === 'HIGH' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold text-slate-900">
+                    <span>{an.title}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 bg-white rounded border border-slate-200">
+                      {an.rollNumber}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-700 mt-0.5">{an.detail}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* AI Scholarship Recommender & Automated Late-Fine Engine */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* AI Scholarship Recommender */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#6D28D9]" />
+              <span>AI Scholarship &amp; Concession Recommender</span>
+            </h3>
+            <p className="text-xs text-[#6E655D]">
+              Students with zero overdue track &amp; strong payment discipline eligible for early-settlement concession
+            </p>
+          </div>
+
+          {scholarshipRecommendations.length === 0 ? (
+            <p className="text-xs text-[#6E655D] py-6 text-center bg-[#FAF6EF] rounded-2xl border border-[#EAE1D3]">
+              No additional AI scholarship recommendations right now.
+            </p>
+          ) : (
+            <div className="space-y-2.5 max-h-60 overflow-y-auto">
+              {scholarshipRecommendations.map((rec: any) => (
+                <div
+                  key={rec.studentId}
+                  className="p-3.5 rounded-2xl border border-[#DDD6FE] bg-[#EDE9FE]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-xs font-bold text-[#181512]">
+                      {rec.name} <span className="font-mono text-orange-600">({rec.rollNumber} · {rec.courseCode})</span>
+                    </p>
+                    <p className="text-[11px] text-[#575049] mt-0.5">{rec.aiRationale}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      concessionMutation.mutate({
+                        studentId: rec.studentId,
+                        amount: rec.suggestedAmount,
+                        note: rec.suggestedNote,
+                      })
+                    }
+                    disabled={concessionMutation.isPending}
+                    className="ff-btn-primary shrink-0 px-3.5 py-1.5 text-[11px] cursor-pointer"
+                  >
+                    Approve ₹{rec.suggestedAmount.toLocaleString('en-IN')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Automated Late-Fine Rule Engine */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600" />
+              <span>Automated Late-Fine Rule Engine</span>
+            </h3>
+            <p className="text-xs text-slate-500">
+              Auto-calculate daily overdue penalties across all past-due installments with maximum cap protection
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Per-Day Late Fine (₹)</label>
+              <input
+                type="number"
+                min={10}
+                max={500}
+                value={perDayFine}
+                onChange={(e) => setPerDayFine(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Maximum Fine Cap (₹)</label>
+              <input
+                type="number"
+                min={100}
+                max={10000}
+                value={fineCap}
+                onChange={(e) => setFineCap(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => applyLateFineMutation.mutate()}
+            disabled={applyLateFineMutation.isPending}
+            className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+          >
+            {applyLateFineMutation.isPending
+              ? 'Recalculating Overdue Installments...'
+              : 'Run Automated Late-Fine Engine Now'}
+          </button>
+          <p className="text-[11px] text-slate-500">
+            Principal can waive individual late fines anytime from the Student Detail Ledger.
+          </p>
+        </div>
       </div>
 
       {/* Smart EMI Split Approval Queue */}
@@ -263,7 +543,7 @@ export const AdminFinanceAI: React.FC = () => {
           </p>
         ) : (
           <div className="space-y-3">
-            {emiRequests.map((req: any) => (
+            {paginatedEmiRequests.map((req: any) => (
               <div
                 key={req.id}
                 className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -324,6 +604,13 @@ export const AdminFinanceAI: React.FC = () => {
             ))}
           </div>
         )}
+        <Pagination
+          currentPage={safeEmiPage}
+          totalPages={emiTotalPages}
+          totalItems={emiRequests.length}
+          limit={emiLimit}
+          onPageChange={setEmiPage}
+        />
       </div>
 
       {/* AI Defaulter Risk Radar Table */}
@@ -338,7 +625,10 @@ export const AdminFinanceAI: React.FC = () => {
             {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((lvl) => (
               <button
                 key={lvl}
-                onClick={() => setRiskFilter(lvl)}
+                onClick={() => {
+                  setRiskFilter(lvl);
+                  setRiskPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                   riskFilter === lvl ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
@@ -364,7 +654,7 @@ export const AdminFinanceAI: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {students.map((st: any) => (
+                {paginatedStudents.map((st: any) => (
                   <tr key={st.studentId} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900">{st.name}</div>
@@ -424,6 +714,13 @@ export const AdminFinanceAI: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            <Pagination
+              currentPage={safeRiskPage}
+              totalPages={riskTotalPages}
+              totalItems={students.length}
+              limit={riskLimit}
+              onPageChange={setRiskPage}
+            />
           </div>
         )}
       </div>

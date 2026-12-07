@@ -174,36 +174,36 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-violet-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#FAF6EF] flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+          <div className="w-12 h-12 rounded-2xl bg-[#121110] flex items-center justify-center text-orange-400 shadow-lg">
             <GraduationCap className="w-7 h-7" />
           </div>
         </div>
-        <h2 className="mt-4 text-center text-2xl font-black text-slate-900 tracking-tight">
+        <h2 className="mt-4 text-center text-2xl font-black text-[#181512] tracking-tight">
           CampusPay Academic ERP
         </h2>
-        <p className="mt-1 text-center text-xs text-slate-500 font-medium">
+        <p className="mt-1 text-center text-xs text-[#6E655D] font-medium">
           Official College Fee Management &amp; Student Portal System
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-7 px-6 shadow-xl shadow-indigo-950/5 rounded-3xl sm:px-9 border border-indigo-100">
+        <div className="bg-[#FFFDF9] py-7 px-6 shadow-soft rounded-3xl sm:px-9 border border-[#EAE1D3]">
           {/* Navigation Tabs: Sign In / Register */}
-          <div className="flex border-b border-slate-200 mb-6">
+          <div className="flex bg-[#F3ECE1] p-1 rounded-full mb-6 border border-[#EAE1D3]">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('login');
                 setLoginError(null);
               }}
-              className={`flex-1 pb-3 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'login'
-                  ? 'border-b-2 border-indigo-600 text-indigo-700'
-                  : 'text-slate-400 hover:text-slate-700'
+                  ? 'bg-[#121110] text-white shadow-xs'
+                  : 'text-[#575049] hover:text-[#181512]'
               }`}
             >
               <Lock className="w-3.5 h-3.5" />
@@ -215,10 +215,10 @@ export const Login: React.FC = () => {
                 setActiveTab('register');
                 setRegError(null);
               }}
-              className={`flex-1 pb-3 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'register'
-                  ? 'border-b-2 border-indigo-600 text-indigo-700'
-                  : 'text-slate-400 hover:text-slate-700'
+                  ? 'bg-[#121110] text-white shadow-xs'
+                  : 'text-[#575049] hover:text-[#181512]'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -295,7 +295,7 @@ export const Login: React.FC = () => {
               <button
                 type="submit"
                 disabled={loginLoading}
-                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-xl shadow-md shadow-indigo-500/20 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-600 disabled:opacity-50 transition-all cursor-pointer"
+                className="w-full ff-btn-primary flex justify-center items-center gap-2 py-2.5 px-5 text-xs cursor-pointer"
               >
                 {loginLoading ? (
                   <span>Authenticating...</span>
@@ -448,7 +448,7 @@ export const Login: React.FC = () => {
               <button
                 type="submit"
                 disabled={regLoading}
-                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-xl shadow-md shadow-indigo-500/20 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-600 disabled:opacity-50 transition-all cursor-pointer mt-2"
+                className="w-full ff-btn-primary flex justify-center items-center gap-2 py-2.5 px-5 text-xs cursor-pointer mt-2"
               >
                 {regLoading ? (
                   <span>Creating Account...</span>

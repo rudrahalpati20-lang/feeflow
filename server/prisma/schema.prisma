@@ -98,6 +98,8 @@ model Course {
   admissionFee      Float                   @default(5000)
   examFeePerSem     Float                   @default(2000)
   libraryFeePerSem  Float                   @default(1500)
+  hostelFeePerSem   Float                   @default(0)
+  cautionDeposit    Float                   @default(2500)
   createdAt         DateTime                @default(now())
   updatedAt         DateTime                @updatedAt
   students          Student[]
@@ -126,6 +128,10 @@ model Student {
   totalAgreedFee     Float             @default(0)
   scholarshipAmount  Float             @default(0)
   scholarshipNote    String?
+  hostelOpted        Boolean           @default(false)
+  transportOpted     Boolean           @default(false)
+  busFeePerSem       Float             @default(0)
+  parentPayToken     String?           @unique
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -151,6 +157,7 @@ model FeeInstallment {
   paidAmount        Float             @default(0)
   remainingAmount   Float             // amount - paidAmount
   lateFine          Float             @default(0)
+  lateFineNote      String?
   status            String            @default("PENDING") // PAID, PARTIAL, PENDING, OVERDUE
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -253,4 +260,21 @@ model FeeExtensionRequest {
   reviewedBy       String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+model QrPaySession {
+  id              String    @id @default(uuid())
+  token           String    @unique
+  studentId       String
+  installmentId   String?
+  suggestedAmount Float
+  paidAmount      Float?
+  appName         String?
+  status          String    @default("WAITING") // WAITING, SCANNED, PAID, EXPIRED
+  receiptId       String?
+  receiptNumber   String?
+  scannedAt       DateTime?
+  paidAt          DateTime?
+  expiresAt       DateTime
+  createdAt       DateTime  @default(now())
 }

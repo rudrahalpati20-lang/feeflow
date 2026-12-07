@@ -25,7 +25,7 @@ export const FeeStructures: React.FC = () => {
 
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm shadow-slate-900/10 transition-all hover:scale-[1.02]"
+          className="ff-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>New Fee Structure</span>
@@ -37,8 +37,9 @@ export const FeeStructures: React.FC = () => {
         {courses.map((course: any) => {
           const totalFeePerSem =
             course.semesterFee + course.examFeePerSem + course.libraryFeePerSem;
+          const deposit = course.cautionDeposit ?? 2500;
           const totalOverallProgramFee =
-            course.admissionFee + totalFeePerSem * course.totalSemesters;
+            course.admissionFee + deposit + totalFeePerSem * course.totalSemesters;
 
           return (
             <div
@@ -79,9 +80,21 @@ export const FeeStructures: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>Exam & Lab Fee (per Sem):</span>
+                  <span>Exam &amp; Library Fee (per Sem):</span>
                   <span className="font-semibold text-slate-800">
                     ₹{(course.examFeePerSem + course.libraryFeePerSem).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[#575049]">
+                  <span>Optional Hostel Head (per Sem):</span>
+                  <span className="font-semibold text-[#6D28D9]">
+                    ₹{(course.hostelFeePerSem || 18000).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Refundable Caution Deposit:</span>
+                  <span className="font-semibold text-emerald-700">
+                    ₹{deposit.toLocaleString('en-IN')}
                   </span>
                 </div>
                 <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-sm text-slate-900">

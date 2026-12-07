@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, requireAdmin, AuthenticatedRequest } from '../middleware/auth.js';
+import { computeStudentPaymentPolicy } from '../utils/feeScheduleRules.js';
 
 const router = Router();
 
@@ -200,6 +201,7 @@ router.get('/student', authenticate, async (req: AuthenticatedRequest, res: Resp
         nextDueInstallment,
         pendingInstallmentsCount: pendingInstallments.length,
       },
+      paymentPolicy: computeStudentPaymentPolicy(student),
     });
   } catch (error: any) {
     console.error('Error fetching student dashboard:', error);

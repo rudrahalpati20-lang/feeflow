@@ -62,21 +62,21 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ student })
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <div className="bg-[#FFFDF9] rounded-3xl border border-[#EAE1D3] shadow-soft overflow-hidden">
       {/* Header */}
-      <div className="p-5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+      <div className="p-5 border-b border-[#EAE1D3] bg-[#F3ECE1]/60 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-            <Bot className="w-5 h-5 text-emerald-400" />
+          <div className="w-10 h-10 rounded-full bg-[#121110] text-orange-400 flex items-center justify-center shadow-sm">
+            <Bot className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-sm text-slate-900 tracking-tight">AI Fee Assistant & Support Desk</h3>
-              <span className="text-[10px] bg-slate-200 text-slate-800 px-2 py-0.2 rounded font-semibold">
-                Auto-Polisher & Email Sync
+              <h3 className="font-bold text-sm text-[#181512] tracking-tight">AI Fee Assistant &amp; Support Desk</h3>
+              <span className="text-[10px] bg-[#EDE9FE] text-[#6D28D9] px-2.5 py-0.5 rounded-full font-bold">
+                Auto-Polisher &amp; Email Sync
               </span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#6E655D]">
               Ask any fee question in Hindi or English. AI will polish your query and provide instant verified answers.
             </p>
           </div>
@@ -128,9 +128,9 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ student })
             <button
               type="submit"
               disabled={loading || !query.trim()}
-              className="absolute right-2.5 bottom-3.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+              className="ff-btn-primary absolute right-2.5 bottom-3.5 px-4 py-2 text-xs flex items-center gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <Sparkles className="w-3.5 h-3.5" />
               <span>{loading ? 'Analyzing...' : 'Ask AI'}</span>
             </button>
           </div>

@@ -8,29 +8,29 @@ interface BadgeProps {
 export const StatusBadge: React.FC<BadgeProps> = ({ status, size = 'sm' }) => {
   const norm = status?.toUpperCase() || 'PENDING';
 
-  let colorClasses = 'bg-slate-100 text-slate-700 border-slate-200';
-  let dotColor = 'bg-slate-400';
+  let colorClasses = 'bg-[#F3ECE1] text-[#575049] border-[#EAE1D3]';
+  let dotColor = 'bg-[#9A9086]';
   let label = norm;
 
   if (norm === 'PAID' || norm === 'SUCCESS' || norm === 'ACTIVE') {
-    colorClasses = 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-emerald-500/10';
-    dotColor = 'bg-emerald-500';
+    colorClasses = 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]';
+    dotColor = 'bg-[#22C55E]';
     label = norm === 'PAID' ? 'Fully Paid' : norm === 'ACTIVE' ? 'Active' : 'Successful';
   } else if (norm === 'PARTIAL') {
-    colorClasses = 'bg-amber-50 text-amber-700 border-amber-200 ring-amber-500/10';
-    dotColor = 'bg-amber-500';
+    colorClasses = 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]';
+    dotColor = 'bg-[#F59E0B]';
     label = 'Partial Paid';
   } else if (norm === 'OVERDUE') {
-    colorClasses = 'bg-rose-50 text-rose-700 border-rose-200 ring-rose-500/10';
-    dotColor = 'bg-rose-500 animate-pulse';
+    colorClasses = 'bg-[#FFE4E6] text-[#BE123C] border-[#FECDD3]';
+    dotColor = 'bg-[#F43F5E] animate-pulse';
     label = 'Overdue';
   } else if (norm === 'PENDING') {
-    colorClasses = 'bg-blue-50 text-blue-700 border-blue-200 ring-blue-500/10';
-    dotColor = 'bg-blue-500';
+    colorClasses = 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]';
+    dotColor = 'bg-[#0EA5E9]';
     label = 'Pending';
   } else if (norm === 'SENT') {
-    colorClasses = 'bg-purple-50 text-purple-700 border-purple-200';
-    dotColor = 'bg-purple-500';
+    colorClasses = 'bg-[#EDE9FE] text-[#6D28D9] border-[#DDD6FE]';
+    dotColor = 'bg-[#8B5CF6]';
     label = 'Notice Sent';
   }
 

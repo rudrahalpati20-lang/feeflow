@@ -31,6 +31,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { startGmailListener } from './utils/gmailListener.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './lib/auth.js';
+import { renderQrMobilePayPage } from './utils/qrMobilePage.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -76,6 +77,9 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/enquiries', enquiryRoutes);
 app.use('/api/finance-ai', financeAiRoutes);
+
+// Instant zero-bundle mobile page for QR scan-to-pay (< 7 KB, works fast over slow mobile/tunnel connections)
+app.get('/qr-pay/:token', renderQrMobilePayPage);
 
 // Static client assets serving
 const clientDistPath = fs.existsSync(path.resolve(process.cwd(), 'client/dist'))

@@ -20,6 +20,9 @@ import { Register } from './pages/Register';
 import { Notifications } from './pages/Notifications';
 import { MobileGmailSimulator } from './pages/MobileGmailSimulator';
 import { VerifyReceipt } from './pages/VerifyReceipt';
+import { VerifyNoDues } from './pages/VerifyNoDues';
+import { ParentPay } from './pages/ParentPay';
+import { QrMobilePay } from './pages/QrMobilePay';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/Dashboard';
@@ -55,8 +58,8 @@ const ProtectedLayout: React.FC<{ allowedRole: 'ADMIN' | 'STUDENT' }> = ({ allow
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-800 text-sm">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-slate-300 border-t-slate-900" />
+      <div className="min-h-screen bg-[#FAF6EF] flex items-center justify-center text-[#181512] text-sm">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-orange-200 border-t-orange-500" />
       </div>
     );
   }
@@ -76,11 +79,11 @@ const ProtectedLayout: React.FC<{ allowedRole: 'ADMIN' | 'STUDENT' }> = ({ allow
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans text-slate-900">
+    <div className="flex min-h-screen bg-[#FAF6EF] font-sans text-[#181512]">
       <Sidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Navbar title="CampusPay Academic ERP" onMenuClick={() => setMobileSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto bg-slate-50">
+        <main className="flex-1 overflow-y-auto bg-[#FAF6EF]">
           <Outlet />
         </main>
       </div>
@@ -112,6 +115,9 @@ export const App: React.FC = () => {
             <Route path="/register" element={<Register />} />
             <Route path="/mobile-email" element={<MobileGmailSimulator />} />
             <Route path="/verify/receipt/:receiptNumber" element={<VerifyReceipt />} />
+            <Route path="/verify/no-dues/:rollNumber" element={<VerifyNoDues />} />
+            <Route path="/parent-pay/:token" element={<ParentPay />} />
+            <Route path="/qr-pay/:token" element={<QrMobilePay />} />
 
             {/* Admin & Staff Routes */}
             <Route element={<ProtectedLayout allowedRole="ADMIN" />}>

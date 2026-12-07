@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { ReceiptModal } from '../../components/ReceiptModal';
+import { Pagination } from '../../components/Pagination';
 import { CreditCard, FileText, CheckCircle2 } from 'lucide-react';
 
 export const StudentPayments: React.FC = () => {
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
+  const [page, setPage] = useState(1);
+  const pageLimit = 8;
 
   const { data, isLoading } = useQuery({
     queryKey: ['studentDashboardData'],
@@ -14,6 +17,9 @@ export const StudentPayments: React.FC = () => {
 
   const student = data?.student;
   const payments = student?.payments || [];
+  const totalPages = Math.max(1, Math.ceil(payments.length / pageLimit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedPayments = payments.slice((safePage - 1) * pageLimit, safePage * pageLimit);
 
   if (isLoading || !student) {
     return <div className="p-8 text-center text-slate-400">Loading payment transactions...</div>;
@@ -49,7 +55,7 @@ export const StudentPayments: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                payments.map((p: any) => (
+                paginatedPayments.map((p: any) => (
                   <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-mono text-slate-600">
                       {new Date(p.paymentDate).toLocaleDateString('en-IN', {
@@ -92,6 +98,13 @@ export const StudentPayments: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={payments.length}
+          limit={pageLimit}
+          onPageChange={setPage}
+        />
       </div>
 
       <ReceiptModal

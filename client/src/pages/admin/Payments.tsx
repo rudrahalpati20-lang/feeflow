@@ -48,7 +48,7 @@ export const Payments: React.FC = () => {
 
         <button
           onClick={() => setIsRecordModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm shadow-slate-900/10 transition-all hover:scale-[1.02]"
+          className="ff-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Record Payment</span>

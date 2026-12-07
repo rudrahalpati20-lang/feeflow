@@ -78,23 +78,23 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#FAF6EF] flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
-          <div className="w-12 h-12 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[#121110] flex items-center justify-center text-orange-400 shadow-lg">
             <GraduationCap className="w-7 h-7" />
           </div>
         </div>
-        <h2 className="mt-4 text-center text-2xl font-black text-slate-900 tracking-tight">
+        <h2 className="mt-4 text-center text-2xl font-black text-[#181512] tracking-tight">
           Create Student Account
         </h2>
-        <p className="mt-1 text-center text-xs text-slate-500 font-medium">
+        <p className="mt-1 text-center text-xs text-[#6E655D] font-medium">
           CampusPay Academic ERP – Online Student Self-Enrollment
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-7 px-6 shadow-xs rounded-2xl sm:px-9 border border-slate-200">
+        <div className="bg-[#FFFDF9] py-7 px-6 shadow-soft rounded-3xl sm:px-9 border border-[#EAE1D3]">
           {error && (
             <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -207,7 +207,7 @@ export const Register: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-lg shadow-xs text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900 disabled:opacity-50 transition-all cursor-pointer mt-2"
+              className="w-full ff-btn-primary flex justify-center items-center gap-2 py-2.5 px-5 text-xs cursor-pointer mt-2"
             >
               {loading ? (
                 <span>Registering Account...</span>

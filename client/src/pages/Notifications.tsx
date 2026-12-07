@@ -3,17 +3,24 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Mail, Send, CheckCircle2, AlertCircle, Clock, ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Pagination } from '../components/Pagination';
 
 export const Notifications: React.FC = () => {
   const { user } = useAuth();
   const [testEmail, setTestEmail] = useState('');
   const [testLoading, setTestLoading] = useState(false);
   const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageLimit = 10;
 
   const { data: emails = [], isLoading, refetch } = useQuery({
     queryKey: ['emailNotificationsHistory'],
     queryFn: () => api.getEmailHistory(),
   });
+
+  const totalPages = Math.max(1, Math.ceil(emails.length / pageLimit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedEmails = emails.slice((safePage - 1) * pageLimit, safePage * pageLimit);
 
   const handleSendTest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +82,7 @@ export const Notifications: React.FC = () => {
             <button
               type="submit"
               disabled={testLoading}
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-all shadow-xs shrink-0 flex items-center justify-center gap-1.5"
+              className="ff-btn-primary px-5 py-2 text-xs shrink-0 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{testLoading ? 'Sending...' : 'Send Live Test Email'}</span>
@@ -114,7 +121,7 @@ export const Notifications: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                emails.map((e: any) => (
+                paginatedEmails.map((e: any) => (
                   <tr key={e.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-slate-900">
                       {e.recipientEmail}
@@ -162,6 +169,13 @@ export const Notifications: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={emails.length}
+          limit={pageLimit}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

@@ -16,6 +16,8 @@ const courseSchema = z.object({
   admissionFee: z.number().nonnegative().default(5000),
   examFeePerSem: z.number().nonnegative().default(2000),
   libraryFeePerSem: z.number().nonnegative().default(1500),
+  hostelFeePerSem: z.number().nonnegative().default(0),
+  cautionDeposit: z.number().nonnegative().default(2500),
 });
 
 // GET /api/courses

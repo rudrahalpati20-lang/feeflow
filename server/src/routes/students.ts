@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
+import crypto from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, requireAdmin, AuthenticatedRequest } from '../middleware/auth.js';
 
@@ -23,8 +24,116 @@ const studentSchema = z.object({
   guardianRelation: z.string().default('Parent'),
   address: z.string().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'GRADUATED']).default('ACTIVE'),
-  customTotalFee: z.number().optional(), // If scholarship or discount given
+  customTotalFee: z.number().optional(),
+  hostelOpted: z.boolean().optional().default(false),
+  transportOpted: z.boolean().optional().default(false),
+  busFeePerSem: z.number().nonnegative().optional().default(0),
 });
+
+function computeCourseProgramTotal(course: any, opts: { hostelOpted?: boolean; busFeePerSem?: number }) {
+  const hostel = opts.hostelOpted ? (course.hostelFeePerSem || 18000) : 0;
+  const bus = opts.busFeePerSem || 0;
+  const deposit = course.cautionDeposit ?? 2500;
+  return (
+    course.admissionFee +
+    deposit +
+    (course.semesterFee + course.examFeePerSem + course.libraryFeePerSem + hostel + bus) *
+      course.totalSemesters
+  );
+}
+
+async function enrollStudentTransactional(data: z.infer<typeof studentSchema>, course: any) {
+  const busFeePerSem = data.transportOpted ? (data.busFeePerSem > 0 ? data.busFeePerSem : 6000) : 0;
+  const standardTotalFee = computeCourseProgramTotal(course, {
+    hostelOpted: data.hostelOpted,
+    busFeePerSem,
+  });
+  const finalTotalFee = data.customTotalFee && data.customTotalFee > 0 ? data.customTotalFee : standardTotalFee;
+  const passwordHash = await bcrypt.hash('Student@123', 10);
+  const parentPayToken = `CP-${data.rollNumber.toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  return prisma.$transaction(async (tx) => {
+    const newStudent = await tx.student.create({
+      data: {
+        rollNumber: data.rollNumber.toUpperCase(),
+        admissionNumber: data.admissionNumber.toUpperCase(),
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email.toLowerCase(),
+        phone: data.phone,
+        gender: data.gender,
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+        courseId: course.id,
+        currentSemester: data.currentSemester,
+        academicYear: data.academicYear,
+        guardianName: data.guardianName,
+        guardianPhone: data.guardianPhone,
+        guardianRelation: data.guardianRelation,
+        address: data.address,
+        status: data.status,
+        totalAgreedFee: finalTotalFee,
+        hostelOpted: Boolean(data.hostelOpted),
+        transportOpted: Boolean(data.transportOpted),
+        busFeePerSem,
+        parentPayToken,
+      },
+    });
+
+    await tx.user.create({
+      data: {
+        email: data.email.toLowerCase(),
+        name: `${data.firstName} ${data.lastName}`,
+        passwordHash,
+        role: 'STUDENT',
+        studentId: newStudent.id,
+      },
+    });
+
+    const semFeeAmount = finalTotalFee / course.totalSemesters;
+    const today = new Date();
+
+    for (let sem = 1; sem <= course.totalSemesters; sem++) {
+      const semStartDate = new Date(today);
+      semStartDate.setMonth(semStartDate.getMonth() + (sem - 1) * 6);
+
+      const inst1DueDate = new Date(semStartDate);
+      const inst2DueDate = new Date(semStartDate);
+      inst2DueDate.setMonth(inst2DueDate.getMonth() + 3);
+
+      const inst1Amount = Math.round(semFeeAmount * 0.6);
+      const inst2Amount = Math.round(semFeeAmount * 0.4);
+
+      await tx.feeInstallment.createMany({
+        data: [
+          {
+            studentId: newStudent.id,
+            semesterNumber: sem,
+            installmentNumber: 1,
+            title: `Semester ${sem} - Initial Tuition & Fees (Part 1)`,
+            dueDate: inst1DueDate,
+            amount: inst1Amount,
+            paidAmount: 0,
+            remainingAmount: inst1Amount,
+            status: 'PENDING',
+          },
+          {
+            studentId: newStudent.id,
+            semesterNumber: sem,
+            installmentNumber: 2,
+            title: `Semester ${sem} - Mid-Term Fee Balance (Part 2)`,
+            dueDate: inst2DueDate,
+            amount: inst2Amount,
+            paidAmount: 0,
+            remainingAmount: inst2Amount,
+            status: 'PENDING',
+          },
+        ],
+      });
+    }
+
+    return newStudent;
+  });
+}
 
 // Helper to determine fee status of a student
 function computeStudentFeeStatus(totalAgreed: number, totalPaid: number, installments: any[]): string {
@@ -227,98 +336,7 @@ router.post('/', authenticate, requireAdmin, async (req: AuthenticatedRequest, r
       return;
     }
 
-    // Calculate total agreed fee:
-    // If not provided, calculate: admissionFee + (semesterFee + examFeePerSem + libraryFeePerSem) * totalSemesters
-    const standardTotalFee =
-      course.admissionFee +
-      (course.semesterFee + course.examFeePerSem + course.libraryFeePerSem) * course.totalSemesters;
-    const finalTotalFee = data.customTotalFee && data.customTotalFee > 0 ? data.customTotalFee : standardTotalFee;
-
-    // Database transaction to create Student + User + Installment Plan
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Create Student
-      const newStudent = await tx.student.create({
-        data: {
-          rollNumber: data.rollNumber.toUpperCase(),
-          admissionNumber: data.admissionNumber.toUpperCase(),
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email.toLowerCase(),
-          phone: data.phone,
-          gender: data.gender,
-          dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-          courseId: course.id,
-          currentSemester: data.currentSemester,
-          academicYear: data.academicYear,
-          guardianName: data.guardianName,
-          guardianPhone: data.guardianPhone,
-          guardianRelation: data.guardianRelation,
-          address: data.address,
-          status: data.status,
-          totalAgreedFee: finalTotalFee,
-        },
-      });
-
-      // 2. Create Student User Portal Login (Default password: Student@123)
-      const passwordHash = await bcrypt.hash('Student@123', 10);
-      await tx.user.create({
-        data: {
-          email: data.email.toLowerCase(),
-          name: `${data.firstName} ${data.lastName}`,
-          passwordHash,
-          role: 'STUDENT',
-          studentId: newStudent.id,
-        },
-      });
-
-      // 3. Generate Installment Plan (e.g., 2 installments per semester or 1 installment per semester)
-      // Semester 1 due today/admission, subsequent semesters due at 6-month intervals
-      const semFeeAmount = finalTotalFee / course.totalSemesters;
-      const today = new Date();
-
-      for (let sem = 1; sem <= course.totalSemesters; sem++) {
-        // 2 installments per semester (e.g. 60% and 40%)
-        const semStartDate = new Date(today);
-        semStartDate.setMonth(semStartDate.getMonth() + (sem - 1) * 6);
-
-        const inst1DueDate = new Date(semStartDate);
-        const inst2DueDate = new Date(semStartDate);
-        inst2DueDate.setMonth(inst2DueDate.getMonth() + 2); // 2 months after semester start
-
-        const inst1Amount = Math.round(semFeeAmount * 0.6);
-        const inst2Amount = Math.round(semFeeAmount * 0.4);
-
-        await tx.feeInstallment.createMany({
-          data: [
-            {
-              studentId: newStudent.id,
-              semesterNumber: sem,
-              installmentNumber: 1,
-              title: `Semester ${sem} - Initial Tuition & Fees (Part 1)`,
-              dueDate: inst1DueDate,
-              amount: inst1Amount,
-              paidAmount: 0,
-              remainingAmount: inst1Amount,
-              status: 'PENDING',
-            },
-            {
-              studentId: newStudent.id,
-              semesterNumber: sem,
-              installmentNumber: 2,
-              title: `Semester ${sem} - Mid-Term Fee Balance (Part 2)`,
-              dueDate: inst2DueDate,
-              amount: inst2Amount,
-              paidAmount: 0,
-              remainingAmount: inst2Amount,
-              status: 'PENDING',
-            },
-          ],
-        });
-      }
-
-      return newStudent;
-    });
-
+    const result = await enrollStudentTransactional(data, course);
     res.status(201).json(result);
   } catch (error: any) {
     console.error('Error creating student:', error);
@@ -327,6 +345,115 @@ router.post('/', authenticate, requireAdmin, async (req: AuthenticatedRequest, r
       return;
     }
     res.status(500).json({ error: 'Failed to create student and installment plan.' });
+  }
+});
+
+// POST /api/students/bulk-import (Bulk CSV Student Upload)
+const bulkRowSchema = z.object({
+  rollNumber: z.string().min(2),
+  admissionNumber: z.string().min(2),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  email: z.string().email(),
+  phone: z.string().min(10).default('9876543210'),
+  courseCode: z.string().min(2),
+  currentSemester: z.coerce.number().int().min(1).default(1),
+  academicYear: z.string().default('2025-2028'),
+  guardianName: z.string().min(1).default('Parent / Guardian'),
+  guardianPhone: z.string().min(10).default('9876543210'),
+  hostelOpted: z.boolean().optional().default(false),
+  transportOpted: z.boolean().optional().default(false),
+  customTotalFee: z.coerce.number().optional(),
+});
+
+router.post('/bulk-import', authenticate, requireAdmin, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const rawRows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    if (rawRows.length === 0) {
+      res.status(400).json({ error: 'No student rows provided for bulk import.' });
+      return;
+    }
+
+    const courses = await prisma.course.findMany();
+    const courseByCode = new Map<string, (typeof courses)[number]>(courses.map((c) => [c.code.toUpperCase(), c]));
+
+    let importedCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+    const createdStudents: any[] = [];
+
+    for (let idx = 0; idx < rawRows.length; idx++) {
+      const parsed = bulkRowSchema.safeParse(rawRows[idx]);
+      if (!parsed.success) {
+        skippedCount++;
+        errors.push(`Row ${idx + 1}: ${parsed.error.errors[0].message}`);
+        continue;
+      }
+
+      const row = parsed.data;
+      const course = courseByCode.get(row.courseCode.trim().toUpperCase());
+      if (!course) {
+        skippedCount++;
+        errors.push(`Row ${idx + 1} (${row.rollNumber}): Unknown course code "${row.courseCode}"`);
+        continue;
+      }
+
+      const dup = await prisma.student.findFirst({
+        where: {
+          OR: [
+            { email: row.email.toLowerCase() },
+            { rollNumber: row.rollNumber.toUpperCase() },
+            { admissionNumber: row.admissionNumber.toUpperCase() },
+          ],
+        },
+      });
+      if (dup) {
+        skippedCount++;
+        errors.push(`Row ${idx + 1} (${row.rollNumber}): Duplicate roll number, admission number, or email`);
+        continue;
+      }
+
+      const created = await enrollStudentTransactional(
+        {
+          rollNumber: row.rollNumber,
+          admissionNumber: row.admissionNumber,
+          firstName: row.firstName,
+          lastName: row.lastName,
+          email: row.email,
+          phone: row.phone,
+          courseId: course.id,
+          currentSemester: row.currentSemester,
+          academicYear: row.academicYear,
+          guardianName: row.guardianName,
+          guardianPhone: row.guardianPhone,
+          guardianRelation: 'Parent',
+          status: 'ACTIVE',
+          customTotalFee: row.customTotalFee,
+          hostelOpted: row.hostelOpted,
+          transportOpted: row.transportOpted,
+          busFeePerSem: 0,
+        },
+        course
+      );
+      importedCount++;
+      createdStudents.push({
+        id: created.id,
+        rollNumber: created.rollNumber,
+        name: `${created.firstName} ${created.lastName}`,
+        courseCode: course.code,
+      });
+    }
+
+    res.status(201).json({
+      importedCount,
+      skippedCount,
+      errors,
+      createdStudents,
+      message: `Bulk import finished: ${importedCount} enrolled, ${skippedCount} skipped.`,
+    });
+  } catch (err) {
+    console.error('Bulk import error:', err);
+    res.status(500).json({ error: 'Failed to run bulk CSV import.' });
   }
 });
 

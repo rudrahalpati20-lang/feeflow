@@ -128,10 +128,10 @@ export const StudentPayModal: React.FC<StudentPayModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMethod('UPI')}
-                className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
+                className={`p-2.5 rounded-2xl border flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
                   method === 'UPI'
-                    ? 'border-slate-900 bg-slate-100/50 text-slate-900 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'border-orange-500 bg-[#FFF4EB] text-[#181512] ring-2 ring-orange-500/20'
+                    : 'border-[#EAE1D3] text-[#575049] hover:bg-[#F3ECE1]'
                 }`}
               >
                 <QrCode className="w-5 h-5 text-slate-900" />
@@ -141,10 +141,10 @@ export const StudentPayModal: React.FC<StudentPayModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMethod('ONLINE')}
-                className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
+                className={`p-2.5 rounded-2xl border flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
                   method === 'ONLINE'
-                    ? 'border-slate-900 bg-slate-100/50 text-slate-900 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'border-orange-500 bg-[#FFF4EB] text-[#181512] ring-2 ring-orange-500/20'
+                    : 'border-[#EAE1D3] text-[#575049] hover:bg-[#F3ECE1]'
                 }`}
               >
                 <CreditCard className="w-5 h-5 text-slate-900" />
@@ -154,10 +154,10 @@ export const StudentPayModal: React.FC<StudentPayModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMethod('BANK_TRANSFER')}
-                className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
+                className={`p-2.5 rounded-2xl border flex flex-col items-center gap-1 text-xs font-semibold transition-all ${
                   method === 'BANK_TRANSFER'
-                    ? 'border-slate-900 bg-slate-100/50 text-slate-900 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'border-orange-500 bg-[#FFF4EB] text-[#181512] ring-2 ring-orange-500/20'
+                    : 'border-[#EAE1D3] text-[#575049] hover:bg-[#F3ECE1]'
                 }`}
               >
                 <Building2 className="w-5 h-5 text-slate-900" />

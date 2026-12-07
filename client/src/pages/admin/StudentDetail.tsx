@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { StatusBadge } from '../../components/Badge';
+import { Pagination } from '../../components/Pagination';
 import { RecordPaymentModal } from '../../components/RecordPaymentModal';
 import { ReceiptModal } from '../../components/ReceiptModal';
 import {
@@ -19,6 +20,8 @@ import {
   ShieldCheck,
   Bell,
   CheckCircle2,
+  Share2,
+  QrCode,
 } from 'lucide-react';
 
 export const StudentDetail: React.FC = () => {
@@ -26,6 +29,10 @@ export const StudentDetail: React.FC = () => {
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [instPage, setInstPage] = useState(1);
+  const [payPage, setPayPage] = useState(1);
+  const instLimit = 6;
+  const payLimit = 5;
 
   const { data: student, isLoading, refetch } = useQuery({
     queryKey: ['studentDetail', id],
@@ -48,6 +55,30 @@ export const StudentDetail: React.FC = () => {
     }
   };
 
+  const handleCopyParentPayLink = async () => {
+    if (!student) return;
+    try {
+      const res = await api.getParentPayLink(student.id);
+      const fullUrl = `${window.location.origin}${res.path}`;
+      await navigator.clipboard?.writeText(fullUrl).catch(() => {});
+      setReminderMessage(`Parent Quick-Pay Link copied: ${fullUrl}`);
+      setTimeout(() => setReminderMessage(null), 5000);
+    } catch (err: any) {
+      alert(err.message || 'Could not generate Parent Pay Link');
+    }
+  };
+
+  const handleWaiveLateFine = async (installmentId: string) => {
+    try {
+      const res = await api.waiveLateFine(installmentId, 'Principal Discretionary Waiver');
+      setReminderMessage(res.message);
+      setTimeout(() => setReminderMessage(null), 4000);
+      refetch();
+    } catch (err: any) {
+      alert(err.message || 'Failed to waive late fine');
+    }
+  };
+
   if (isLoading || !student) {
     return <div className="p-8 text-center text-slate-400">Loading student dossier...</div>;
   }
@@ -64,10 +95,27 @@ export const StudentDetail: React.FC = () => {
           <span>Back to Students Directory</span>
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to={`/verify/no-dues/${student.rollNumber}`}
+            target="_blank"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0] rounded-full text-xs font-bold transition-colors border border-[#BBF7D0]"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>No-Dues Pass</span>
+          </Link>
+
+          <button
+            onClick={handleCopyParentPayLink}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#E0F2FE] text-[#0369A1] hover:bg-[#BAE6FD] rounded-full text-xs font-bold transition-colors border border-[#BAE6FD] cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Parent Pay Link</span>
+          </button>
+
           <button
             onClick={handleSendReminder}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-xl text-xs font-bold transition-colors border border-purple-200"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#EDE9FE] text-[#6D28D9] hover:bg-[#DDD6FE] rounded-full text-xs font-bold transition-colors border border-[#DDD6FE] cursor-pointer"
           >
             <Bell className="w-3.5 h-3.5" />
             <span>Send Fee Reminder</span>
@@ -75,7 +123,7 @@ export const StudentDetail: React.FC = () => {
 
           <button
             onClick={() => setIsPaymentOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm shadow-slate-900/10 transition-all hover:scale-[1.02]"
+            className="ff-btn-primary inline-flex items-center gap-1.5 px-5 py-2.5 text-xs cursor-pointer"
           >
             <CreditCard className="w-4 h-4" />
             <span>Record Payment</span>
@@ -95,7 +143,7 @@ export const StudentDetail: React.FC = () => {
         {/* Profile Card */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xl shadow-md">
+            <div className="w-14 h-14 rounded-2xl bg-orange-500 text-white flex items-center justify-center font-bold text-xl shadow-md">
               {student.firstName.charAt(0)}
             </div>
             <div>
@@ -221,11 +269,14 @@ export const StudentDetail: React.FC = () => {
                 <th className="py-2.5 px-4">Amount</th>
                 <th className="py-2.5 px-4">Paid</th>
                 <th className="py-2.5 px-4">Remaining</th>
+                <th className="py-2.5 px-4">Late Fine</th>
                 <th className="py-2.5 px-4">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {(student.installments || []).map((inst: any) => (
+              {(student.installments || [])
+                .slice((instPage - 1) * instLimit, instPage * instLimit)
+                .map((inst: any) => (
                 <tr key={inst.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3 px-4 font-semibold text-slate-800">{inst.title}</td>
                   <td className="py-3 px-4 text-slate-600">Semester {inst.semesterNumber}</td>
@@ -240,6 +291,24 @@ export const StudentDetail: React.FC = () => {
                   <td className="py-3 px-4 font-semibold text-emerald-600">₹{inst.paidAmount.toLocaleString('en-IN')}</td>
                   <td className="py-3 px-4 font-bold text-rose-600">₹{inst.remainingAmount.toLocaleString('en-IN')}</td>
                   <td className="py-3 px-4">
+                    {(inst.lateFine || 0) > 0 ? (
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-amber-700">₹{inst.lateFine.toLocaleString('en-IN')}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleWaiveLateFine(inst.id)}
+                          className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[10px] font-bold cursor-pointer"
+                        >
+                          Waive
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">
+                        {inst.lateFineNote?.startsWith('Waived') ? 'Waived' : '₹0'}
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-3 px-4">
                     <StatusBadge status={inst.status} />
                   </td>
                 </tr>
@@ -247,6 +316,13 @@ export const StudentDetail: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={instPage}
+          totalPages={Math.max(1, Math.ceil((student.installments?.length || 0) / instLimit))}
+          totalItems={student.installments?.length || 0}
+          limit={instLimit}
+          onPageChange={setInstPage}
+        />
       </div>
 
       {/* Payment History & Receipts */}
@@ -276,7 +352,9 @@ export const StudentDetail: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                (student.payments || []).map((p: any) => (
+                (student.payments || [])
+                  .slice((payPage - 1) * payLimit, payPage * payLimit)
+                  .map((p: any) => (
                   <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3 px-4 text-slate-600">
                       {new Date(p.paymentDate).toLocaleDateString('en-IN', {
@@ -314,6 +392,13 @@ export const StudentDetail: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={payPage}
+          totalPages={Math.max(1, Math.ceil((student.payments?.length || 0) / payLimit))}
+          totalItems={student.payments?.length || 0}
+          limit={payLimit}
+          onPageChange={setPayPage}
+        />
       </div>
 
       {/* Record Payment Modal */}

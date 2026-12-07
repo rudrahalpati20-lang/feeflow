@@ -2,26 +2,141 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Core Surfaces */
+  --ff-bg-canvas: #FAF6EF;
+  --ff-bg-surface: #FFFDF9;
+  --ff-bg-muted: #F3ECE1;
+  --ff-bg-sidebar: #121110;
+  --ff-bg-sidebar-elevated: #1E1C1A;
+
+  /* Typography */
+  --ff-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ff-text-primary: #181512;
+  --ff-text-secondary: #575049;
+  --ff-text-muted: #857B70;
+
+  /* Primary Orange Accent */
+  --ff-accent: #F97316;
+  --ff-accent-hover: #EA580C;
+  --ff-accent-soft: #FFF4EB;
+  --ff-accent-border: #FED7AA;
+
+  /* Pastel Secondary Accents */
+  --ff-pastel-purple: #EDE9FE;
+  --ff-pastel-blue: #E0F2FE;
+  --ff-pastel-yellow: #FEF3C7;
+  --ff-pastel-green: #DCFCE7;
+
+  /* Borders & Radii */
+  --ff-border: #EAE1D3;
+  --ff-border-strong: #D8CCBA;
+  --ff-radius-card: 1.5rem;
+  --ff-radius-input: 9999px;
+  --ff-radius-pill: 9999px;
+
+  /* Shadows */
+  --ff-shadow-card: 0 1px 2px rgba(24, 21, 18, 0.04), 0 10px 28px -14px rgba(24, 21, 18, 0.08);
+  --ff-shadow-modal: 0 24px 56px -14px rgba(18, 17, 16, 0.22);
+
+  /* Spacing rhythm */
+  --ff-space-page: 2rem;
+  --ff-space-card: 1.5rem;
+}
+
 @layer base {
+  html,
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-family: var(--ff-font-sans);
+    background-color: var(--ff-bg-canvas);
+    color: var(--ff-text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
   }
 }
 
-/* Custom scrollbar */
+@layer components {
+  .ff-card {
+    background-color: var(--ff-bg-surface);
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius-card);
+    box-shadow: var(--ff-shadow-card);
+  }
+
+  .ff-btn-primary {
+    background-color: var(--ff-accent);
+    color: #ffffff;
+    border-radius: var(--ff-radius-pill);
+    font-weight: 700;
+    transition: all 0.16s ease;
+    box-shadow: 0 6px 18px -6px rgba(249, 115, 22, 0.45);
+  }
+  .ff-btn-primary:hover:not(:disabled) {
+    background-color: var(--ff-accent-hover);
+    transform: translateY(-1px);
+  }
+  .ff-btn-primary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+  .ff-btn-primary:focus-visible {
+    outline: 2px solid var(--ff-accent);
+    outline-offset: 2px;
+  }
+  .ff-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ff-btn-secondary {
+    background-color: var(--ff-bg-surface);
+    color: var(--ff-text-primary);
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius-pill);
+    font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  .ff-btn-secondary:hover:not(:disabled) {
+    background-color: var(--ff-bg-muted);
+    border-color: var(--ff-border-strong);
+  }
+
+  .ff-input {
+    background-color: var(--ff-bg-surface);
+    color: var(--ff-text-primary);
+    border: 1px solid var(--ff-border-strong);
+    border-radius: var(--ff-radius-pill);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .ff-input:focus {
+    border-color: var(--ff-accent);
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+  }
+  .ff-input:disabled {
+    background-color: var(--ff-bg-muted);
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+}
+
+/* Custom warm scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--ff-bg-canvas);
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: var(--ff-border-strong);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #bfb09a;
 }
 
 /* Print specific styles for receipts */

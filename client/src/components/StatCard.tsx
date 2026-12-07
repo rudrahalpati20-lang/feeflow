@@ -25,28 +25,28 @@ export const StatCard: React.FC<StatCardProps> = ({
   trend,
 }) => {
   return (
-    <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-start justify-between">
+    <div className="bg-[#FFFDF9] rounded-3xl border border-[#EAE1D3] p-5 shadow-soft hover:shadow-md transition-all">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-500">{title}</p>
-          <h3 className="text-2xl font-bold text-slate-900 mt-1 tracking-tight">{value}</h3>
-          {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
+          <p className="text-xs font-semibold text-[#6E655D]">{title}</p>
+          <h3 className="text-2xl font-extrabold text-[#181512] mt-1 tracking-tight">{value}</h3>
+          {subtitle && <p className="text-xs text-[#857B70] mt-1">{subtitle}</p>}
         </div>
-        <div className={`p-3 rounded-xl ${iconBgColor} ${iconColor}`}>
-          <Icon className="w-6 h-6" />
+        <div className={`p-3 rounded-2xl ${iconBgColor} ${iconColor}`}>
+          <Icon className="w-5 h-5" />
         </div>
       </div>
 
       {trend && (
-        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs">
+        <div className="mt-4 pt-3 border-t border-[#F0E8DA] flex items-center gap-1.5 text-xs">
           <span
-            className={`font-semibold px-1.5 py-0.5 rounded ${
-              trend.isPositive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+            className={`font-bold px-2.5 py-0.5 rounded-full ${
+              trend.isPositive ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FFE4E6] text-[#BE123C]'
             }`}
           >
             {trend.value}
           </span>
-          <span className="text-slate-500">{trend.label}</span>
+          <span className="text-[#6E655D]">{trend.label}</span>
         </div>
       )}
     </div>

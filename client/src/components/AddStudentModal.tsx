@@ -248,14 +248,14 @@ export const AddStudentModal: React.FC<AddStudentModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+                className="ff-btn-secondary px-4 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg disabled:opacity-50"
+                className="ff-btn-primary px-5 py-2 text-xs"
               >
                 {loading ? 'Creating...' : 'Enroll Student'}
               </button>

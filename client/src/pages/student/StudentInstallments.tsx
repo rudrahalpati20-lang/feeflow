@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { StatusBadge } from '../../components/Badge';
+import { Pagination } from '../../components/Pagination';
 import { RealisticPaymentModal } from '../../components/RealisticPaymentModal';
 import { ReceiptModal } from '../../components/ReceiptModal';
-import { Layers, Calendar, CheckCircle2, CreditCard, Sparkles, Split, X, AlertCircle } from 'lucide-react';
+import { Layers, Calendar, CheckCircle2, CreditCard, Sparkles, Split, X, AlertCircle, Lock, Clock } from 'lucide-react';
 
 export const StudentInstallments: React.FC = () => {
   const queryClient = useQueryClient();
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
+  const [payPlanMode, setPayPlanMode] = useState<'INSTALLMENT' | 'ANNUAL_1_YEAR'>('INSTALLMENT');
   const [selectedInst, setSelectedInst] = useState<any | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
   const [isEmiModalOpen, setIsEmiModalOpen] = useState(false);
@@ -16,6 +18,8 @@ export const StudentInstallments: React.FC = () => {
   const [emiParts, setEmiParts] = useState(2);
   const [emiError, setEmiError] = useState<string | null>(null);
   const [emiSuccess, setEmiSuccess] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageLimit = 6;
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['studentDashboardData'],
@@ -41,7 +45,11 @@ export const StudentInstallments: React.FC = () => {
   });
 
   const student = data?.student;
+  const paymentPolicy = data?.paymentPolicy;
   const installments = student?.installments || [];
+  const totalPages = Math.max(1, Math.ceil(installments.length / pageLimit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedInstallments = installments.slice((safePage - 1) * pageLimit, safePage * pageLimit);
 
   if (isLoading || !student) {
     return <div className="p-8 text-center text-slate-400">Loading installment plan...</div>;
@@ -49,6 +57,13 @@ export const StudentInstallments: React.FC = () => {
 
   const handlePayInstallment = (inst: any) => {
     setSelectedInst(inst);
+    setPayPlanMode('INSTALLMENT');
+    setIsPayModalOpen(true);
+  };
+
+  const handlePayAnnual = () => {
+    setSelectedInst(null);
+    setPayPlanMode('ANNUAL_1_YEAR');
     setIsPayModalOpen(true);
   };
 
@@ -62,13 +77,32 @@ export const StudentInstallments: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsEmiModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 rounded-xl text-xs font-bold shadow-xs transition-all self-start sm:self-auto cursor-pointer"
-        >
-          <Split className="w-4 h-4 text-emerald-600" />
-          <span>Request Smart EMI Split</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {Number(paymentPolicy?.annualOneYearAmount || 0) > 0 && (
+            <button
+              onClick={handlePayAnnual}
+              className="ff-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Pay 1-Year Full Fee (₹{Number(paymentPolicy.annualOneYearAmount).toLocaleString('en-IN')})</span>
+            </button>
+          )}
+          <button
+            onClick={() => setIsEmiModalOpen(true)}
+            className="ff-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-xs self-start sm:self-auto cursor-pointer"
+          >
+            <Split className="w-4 h-4 text-orange-500" />
+            <span>Request Smart EMI Split</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Month Schedule Policy Notice */}
+      <div className="p-4 bg-[#FFF4EB] border border-orange-200 rounded-2xl flex items-center gap-3 text-xs text-[#181512]">
+        <Clock className="w-4 h-4 text-orange-500 shrink-0" />
+        <span>
+          <strong>3-Month Payment Rule:</strong> Paying an installment schedules the next due date <strong>3 months later</strong>. Next semester stays locked until the 3-month payment date arrives — or you can pay the <strong>1-Year Annual Fee</strong> anytime.
+        </span>
       </div>
 
       {emiSuccess && (
@@ -94,7 +128,7 @@ export const StudentInstallments: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {installments.map((inst: any) => (
+              {paginatedInstallments.map((inst: any) => (
                 <tr key={inst.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3.5 px-4 font-bold text-slate-900">{inst.title}</td>
                   <td className="py-3.5 px-4 text-slate-600">Semester {inst.semesterNumber}</td>
@@ -120,18 +154,30 @@ export const StudentInstallments: React.FC = () => {
                     <StatusBadge status={inst.status} />
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    {inst.status !== 'PAID' ? (
-                      <button
-                        onClick={() => handlePayInstallment(inst)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg text-xs transition-colors shadow-2xs"
-                      >
-                        <Sparkles className="w-3 h-3 text-emerald-400" />
-                        <span>Pay ₹{inst.remainingAmount.toLocaleString('en-IN')}</span>
-                      </button>
-                    ) : (
+                    {inst.status === 'PAID' ? (
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                         <span>Cleared</span>
+                      </span>
+                    ) : paymentPolicy?.installmentStates?.[inst.id]?.unlocked ? (
+                      <button
+                        onClick={() => handlePayInstallment(inst)}
+                        className="ff-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Pay ₹{inst.remainingAmount.toLocaleString('en-IN')}</span>
+                      </button>
+                    ) : (
+                      <span
+                        title={paymentPolicy?.installmentStates?.[inst.id]?.reason || 'Locked until due date opens'}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 font-semibold text-[11px]"
+                      >
+                        <Lock className="w-3 h-3" />
+                        <span>
+                          {paymentPolicy?.installmentStates?.[inst.id]?.lockedBySemester
+                            ? 'Next Sem Locked'
+                            : 'Locked (3-Mo Wait)'}
+                        </span>
                       </span>
                     )}
                   </td>
@@ -140,6 +186,13 @@ export const StudentInstallments: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={installments.length}
+          limit={pageLimit}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Smart EMI Requests Status Section */}
@@ -249,6 +302,8 @@ export const StudentInstallments: React.FC = () => {
         isOpen={isPayModalOpen}
         onClose={() => setIsPayModalOpen(false)}
         student={student}
+        paymentPolicy={paymentPolicy}
+        defaultPlan={payPlanMode}
         defaultInstallmentId={selectedInst?.id}
         defaultAmount={selectedInst?.remainingAmount || student.balanceRemaining}
         onPaymentSuccess={(newReceipt) => {

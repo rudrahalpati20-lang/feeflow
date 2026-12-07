@@ -53,7 +53,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ receipt, onClose }) 
             </button>
             <button
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 shadow-sm transition-colors"
+              className="ff-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
             >
               <Download className="w-3.5 h-3.5" />
               <span>PDF</span>

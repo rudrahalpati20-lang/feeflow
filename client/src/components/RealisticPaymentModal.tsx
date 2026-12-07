@@ -22,6 +22,8 @@ interface RealisticPaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   student: any;
+  paymentPolicy?: any;
+  defaultPlan?: 'INSTALLMENT' | 'ANNUAL_1_YEAR';
   defaultInstallmentId?: string;
   defaultAmount?: number;
   onPaymentSuccess: (receipt: any) => void;
@@ -31,11 +33,14 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
   isOpen,
   onClose,
   student,
+  paymentPolicy,
+  defaultPlan,
   defaultInstallmentId,
   defaultAmount,
   onPaymentSuccess,
 }) => {
   const [method, setMethod] = useState<'UPI' | 'CARD' | 'NET_BANKING'>('UPI');
+  const [paymentPlan, setPaymentPlan] = useState<'INSTALLMENT' | 'ANNUAL_1_YEAR'>('INSTALLMENT');
   const [amount, setAmount] = useState<string>('');
   const [installmentId, setInstallmentId] = useState<string>('');
 
@@ -52,30 +57,54 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
   // Netbanking selection
   const [selectedBank, setSelectedBank] = useState('HDFC');
 
+  // Live QR Scan-to-Pay Session (Phone-gated simulated payment)
+  const [qrSession, setQrSession] = useState<any | null>(null);
+  const [qrStatus, setQrStatus] = useState<'CREATING' | 'WAITING' | 'SCANNED' | 'PAID' | 'EXPIRED'>('CREATING');
+  const [lanIp, setLanIp] = useState<string>('localhost');
+  const [publicOrigin, setPublicOrigin] = useState<string>('');
+
   // Stages: 'INPUT' -> 'PROCESSING' -> 'SUCCESS'
   const [stage, setStage] = useState<'INPUT' | 'PROCESSING' | 'SUCCESS'>('INPUT');
   const [processStep, setProcessStep] = useState(0);
   const [successReceipt, setSuccessReceipt] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const initializedForOpen = React.useRef(false);
+
   useEffect(() => {
-    if (isOpen && student) {
+    if (!isOpen) {
+      initializedForOpen.current = false;
+      return;
+    }
+    if (student && !initializedForOpen.current) {
+      initializedForOpen.current = true;
       setStage('INPUT');
       setError(null);
       setSuccessReceipt(null);
       setCardName(`${student.firstName} ${student.lastName}`);
       setVpa(`${student.rollNumber?.toLowerCase()}@upi`);
 
-      const targetAmount = defaultAmount || student.balanceRemaining || 25000;
+      const instLocked = Boolean(paymentPolicy?.isCurrentInstallmentLocked);
+      const initialPlan: 'INSTALLMENT' | 'ANNUAL_1_YEAR' =
+        defaultPlan === 'ANNUAL_1_YEAR' || instLocked ? 'ANNUAL_1_YEAR' : 'INSTALLMENT';
+      setPaymentPlan(initialPlan);
+
+      const annualAmt = paymentPolicy?.annualOneYearAmount || student.balanceRemaining || 25000;
+      const instAmt =
+        defaultAmount || paymentPolicy?.unlockedInstallmentAmount || student.balanceRemaining || 25000;
+      const targetAmount = initialPlan === 'ANNUAL_1_YEAR' ? annualAmt : instAmt;
       setAmount(String(targetAmount));
+
       if (defaultInstallmentId) {
         setInstallmentId(defaultInstallmentId);
+      } else if (paymentPolicy?.currentInstallmentId) {
+        setInstallmentId(paymentPolicy.currentInstallmentId);
       } else {
         const pending = student.installments?.find((i: any) => i.status !== 'PAID');
         if (pending) setInstallmentId(pending.id);
       }
     }
-  }, [isOpen, student, defaultAmount, defaultInstallmentId]);
+  }, [isOpen, student, paymentPolicy, defaultPlan, defaultAmount, defaultInstallmentId]);
 
   // UPI Countdown Timer
   useEffect(() => {
@@ -87,6 +116,61 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
     }
     return () => clearInterval(interval);
   }, [isOpen, method, stage]);
+
+  // Initialize Live QR Scan Session whenever QR / UPI tab opens
+  const initQrSession = async () => {
+    if (!student) return;
+    setQrStatus('CREATING');
+    setUpiTimer(300);
+    try {
+      const suggested = Number(amount || defaultAmount || student.balanceRemaining || 10000);
+      const res = await api.createQrSession({
+        studentId: student.id,
+        installmentId: installmentId || undefined,
+        suggestedAmount: suggested > 0 ? suggested : 1000,
+      });
+      setQrSession(res.session);
+      setLanIp(res.lanIp || 'localhost');
+      setPublicOrigin(res.publicOrigin || '');
+      setQrStatus('WAITING');
+    } catch {
+      setQrStatus('EXPIRED');
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && student && method === 'UPI' && stage === 'INPUT') {
+      initQrSession();
+    } else if (!isOpen) {
+      setQrSession(null);
+      setQrStatus('CREATING');
+    }
+  }, [isOpen, student?.id, method]);
+
+  // Poll QR Session every 1.5s to detect Phone Scan & Mobile Amount Confirmation
+  useEffect(() => {
+    if (!isOpen || method !== 'UPI' || stage !== 'INPUT' || !qrSession?.token) return;
+    const poller = setInterval(async () => {
+      try {
+        const res = await api.getQrSession(qrSession.token);
+        if (res.publicOrigin) setPublicOrigin(res.publicOrigin);
+        if (res.status === 'SCANNED') {
+          setQrStatus('SCANNED');
+        } else if (res.status === 'EXPIRED') {
+          setQrStatus('EXPIRED');
+        } else if (res.status === 'PAID' && res.receipt) {
+          setQrStatus('PAID');
+          setSuccessReceipt(res.receipt);
+          setStage('SUCCESS');
+          onPaymentSuccess(res.receipt);
+          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        }
+      } catch {
+        // Ignore transient poll error
+      }
+    }, 1500);
+    return () => clearInterval(poller);
+  }, [isOpen, method, stage, qrSession?.token]);
 
   if (!isOpen || !student) return null;
 
@@ -154,9 +238,13 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
         studentId: student.id,
         amount: numAmount,
         paymentMethod: method === 'UPI' ? 'UPI' : method === 'CARD' ? 'ONLINE' : 'BANK_TRANSFER',
-        installmentId: installmentId || undefined,
+        installmentId: paymentPlan === 'ANNUAL_1_YEAR' ? undefined : installmentId || undefined,
+        paymentPlan,
         transactionRef: generatedRef,
-        notes: `Verified via CampusPay Online Gateway (${method})`,
+        notes:
+          paymentPlan === 'ANNUAL_1_YEAR'
+            ? `1-Year Annual Fee via CampusPay Gateway (${method})`
+            : `Verified via CampusPay Online Gateway (${method})`,
       });
 
       setTimeout(() => {
@@ -187,21 +275,21 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-[#FFFDF9] rounded-3xl shadow-elevated max-w-xl w-full border border-[#EAE1D3] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Top Header */}
-        <div className="bg-slate-900 px-6 py-4 flex items-center justify-between text-white border-b border-slate-800">
+        <div className="bg-[#121110] px-6 py-4 flex items-center justify-between text-white border-b border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-emerald-400">
+            <div className="w-8 h-8 rounded-full bg-orange-500/20 border border-orange-500/30 flex items-center justify-center text-orange-400">
               <Lock className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-sm tracking-tight text-white">CampusPay Secure Gateway</h3>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-semibold border border-emerald-500/30">
+                <span className="text-[10px] bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded-full font-semibold border border-orange-500/30">
                   256-bit Encrypted
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">Institutional Higher Education Payment Gateway</p>
+              <p className="text-[11px] text-white/60">Institutional Higher Education Payment Gateway</p>
             </div>
           </div>
           <button
@@ -242,34 +330,106 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
               </div>
             </div>
 
+            {/* 3-Month Installment Lock vs 1-Year Full Fee Plan Selector */}
+            {paymentPolicy && (
+              <div className="space-y-2">
+                {paymentPolicy.isCurrentInstallmentLocked && paymentPolicy.lockReason && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold text-amber-900 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>{paymentPolicy.lockReason}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(paymentPolicy.isCurrentInstallmentLocked)}
+                    onClick={() => {
+                      setPaymentPlan('INSTALLMENT');
+                      setAmount(
+                        String(
+                          defaultAmount ||
+                            paymentPolicy.unlockedInstallmentAmount ||
+                            student.balanceRemaining ||
+                            0
+                        )
+                      );
+                    }}
+                    className={`p-2.5 rounded-2xl border text-left text-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      paymentPlan === 'INSTALLMENT'
+                        ? 'border-orange-500 bg-[#FFF4EB] text-[#181512] font-bold'
+                        : 'border-[#EAE1D3] bg-[#FFFDF9] text-[#575049]'
+                    }`}
+                  >
+                    <span className="block font-bold">Current Installment</span>
+                    <span className="text-[10px] text-slate-500">
+                      {paymentPolicy.isCurrentInstallmentLocked
+                        ? `Locked (${
+                            paymentPolicy.unlockDate
+                              ? new Date(paymentPolicy.unlockDate).toLocaleDateString('en-IN')
+                              : '3-Mo Wait'
+                          })`
+                        : `Unlocked: ₹${Number(
+                            paymentPolicy.unlockedInstallmentAmount || 0
+                          ).toLocaleString('en-IN')}`}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentPlan('ANNUAL_1_YEAR');
+                      setAmount(
+                        String(paymentPolicy.annualOneYearAmount || student.balanceRemaining || 0)
+                      );
+                    }}
+                    className={`p-2.5 rounded-2xl border text-left text-xs transition-all cursor-pointer ${
+                      paymentPlan === 'ANNUAL_1_YEAR'
+                        ? 'border-orange-500 bg-[#FFF4EB] text-[#181512] font-bold'
+                        : 'border-[#EAE1D3] bg-[#FFFDF9] text-[#575049]'
+                    }`}
+                  >
+                    <span className="block font-bold">1-Year Annual Fee (2 Sems)</span>
+                    <span className="text-[10px] text-emerald-700 font-semibold">
+                      Pay Full Year: ₹
+                      {Number(
+                        paymentPolicy.annualOneYearAmount || student.balanceRemaining || 0
+                      ).toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Amount Input & Quick Toggles */}
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-semibold text-slate-700">Enter Payment Amount (INR) *</label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAmount(String(student.balanceRemaining || 0))}
-                    className="text-[11px] text-slate-700 hover:text-slate-900 font-medium underline"
-                  >
-                    Full Balance
-                  </button>
-                  <span className="text-slate-300">|</span>
-                  <button
-                    type="button"
-                    onClick={() => setAmount('10000')}
-                    className="text-[11px] text-slate-500 hover:text-slate-800"
-                  >
-                    ₹10k
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAmount('25000')}
-                    className="text-[11px] text-slate-500 hover:text-slate-800"
-                  >
-                    ₹25k
-                  </button>
-                </div>
+                {paymentPlan !== 'ANNUAL_1_YEAR' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAmount(
+                          String(
+                            paymentPolicy?.unlockedInstallmentAmount || student.balanceRemaining || 0
+                          )
+                        )
+                      }
+                      className="text-[11px] text-slate-700 hover:text-slate-900 font-medium underline"
+                    >
+                      Unlocked Due
+                    </button>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setAmount('10000')}
+                      className="text-[11px] text-slate-500 hover:text-slate-800"
+                    >
+                      ₹10k
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
@@ -277,9 +437,10 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                   type="number"
                   step="any"
                   min="1"
+                  readOnly={paymentPlan === 'ANNUAL_1_YEAR'}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 font-bold text-slate-900"
+                  className="w-full pl-8 pr-3 py-2 text-sm rounded-full border border-[#D8CCBA] focus:outline-none focus:ring-2 focus:ring-orange-500 font-bold text-[#181512] read-only:bg-[#F3ECE1]"
                   placeholder="e.g. 25000"
                 />
               </div>
@@ -292,10 +453,10 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMethod('UPI')}
-                  className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all ${
+                  className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     method === 'UPI'
-                      ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-[#121110] bg-[#121110] text-white shadow-sm'
+                      : 'border-[#EAE1D3] bg-[#FFFDF9] text-[#575049] hover:bg-[#F3ECE1]'
                   }`}
                 >
                   <QrCode className="w-4 h-4" />
@@ -305,10 +466,10 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMethod('CARD')}
-                  className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all ${
+                  className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     method === 'CARD'
-                      ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-[#121110] bg-[#121110] text-white shadow-sm'
+                      : 'border-[#EAE1D3] bg-[#FFFDF9] text-[#575049] hover:bg-[#F3ECE1]'
                   }`}
                 >
                   <CreditCard className="w-4 h-4" />
@@ -318,10 +479,10 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMethod('NET_BANKING')}
-                  className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all ${
+                  className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     method === 'NET_BANKING'
-                      ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-[#121110] bg-[#121110] text-white shadow-sm'
+                      : 'border-[#EAE1D3] bg-[#FFFDF9] text-[#575049] hover:bg-[#F3ECE1]'
                   }`}
                 >
                   <Building2 className="w-4 h-4" />
@@ -330,69 +491,94 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
               </div>
             </div>
 
-            {/* TAB 1: UPI REALISTIC FLOW */}
+            {/* TAB 1: LIVE MOBILE QR SCAN-TO-PAY (NO DIRECT BYPASS, ZERO REAL MONEY) */}
             {method === 'UPI' && (
-              <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
-                <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => handleExecutePayment()}
-                    title="Click to simulate QR Scan & Instant Demo Payment"
-                    className="bg-white p-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:shadow-md transition-all shrink-0 text-center group cursor-pointer"
-                  >
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
-                        `feeflow://demo-pay?roll=${student.rollNumber || 'STUDENT'}&amount=${amount || 0}`
-                      )}`}
-                      alt="Demo FeeFlow QR Code"
-                      className="w-28 h-28 mx-auto rounded-lg"
-                    />
-                    <span className="text-[10px] font-bold text-emerald-700 group-hover:text-emerald-800 mt-1.5 block">
-                      Click QR to Simulate Scan
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono block">
-                      Expires in {formatTimer(upiTimer)}
-                    </span>
-                  </button>
+              <div className="bg-[#FAF6EF] rounded-2xl p-4 border border-[#EAE1D3] space-y-3">
+                {(() => {
+                  const host =
+                    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+                    lanIp &&
+                    lanIp !== 'localhost'
+                      ? lanIp
+                      : window.location.hostname;
+                  const portPart = window.location.port ? `:${window.location.port}` : '';
+                  const qrScanUrl = qrSession?.token
+                    ? publicOrigin
+                      ? `${publicOrigin}/qr-pay/${qrSession.token}`
+                      : `${window.location.protocol}//${host}${portPart}/qr-pay/${qrSession.token}`
+                    : '';
 
-                  <div className="space-y-2 text-xs flex-1 w-full">
-                    <div>
-                      <span className="font-semibold text-slate-800 block mb-1">
-                        Demo QR Scan-to-Pay (No Real Money):
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
-                          <span
-                            key={app}
-                            className="px-2 py-1 bg-white border border-slate-200 rounded text-[11px] font-bold text-slate-700 shadow-2xs"
-                          >
-                            {app}
+                  return (
+                    <div className="flex flex-col sm:flex-row items-center gap-4">
+                      <div className="bg-white p-3 rounded-2xl border-2 border-orange-200 shadow-xs shrink-0 text-center">
+                        {qrScanUrl ? (
+                          <img
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+                              qrScanUrl
+                            )}`}
+                            alt="Scan QR from Phone"
+                            className="w-32 h-32 mx-auto rounded-lg"
+                          />
+                        ) : (
+                          <div className="w-32 h-32 flex items-center justify-center text-xs text-slate-400">
+                            Generating QR...
+                          </div>
+                        )}
+                        <span className="text-[10px] font-bold text-orange-600 mt-1.5 block">
+                          Scan with Phone Camera
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono block">
+                          Expires in {formatTimer(upiTimer)}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5 text-xs flex-1 w-full">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-[10px] font-black text-[#B45309] uppercase">
+                          <span>Demo Scan-to-Pay • Zero Real Money</span>
+                        </div>
+
+                        <p className="text-xs font-bold text-[#181512]">
+                          Scan karne ke baad phone par amount daal kar Pay karein
+                        </p>
+
+                        <div
+                          className={`p-3 rounded-2xl border text-xs font-semibold flex items-center gap-2 ${
+                            qrStatus === 'SCANNED'
+                              ? 'bg-[#FFF4EB] border-orange-300 text-orange-900'
+                              : qrStatus === 'EXPIRED'
+                              ? 'bg-rose-50 border-rose-200 text-rose-800'
+                              : 'bg-white border-[#EAE1D3] text-[#575049]'
+                          }`}
+                        >
+                          <Smartphone
+                            className={`w-4 h-4 shrink-0 ${
+                              qrStatus === 'SCANNED' ? 'text-orange-600 animate-bounce' : 'text-orange-500'
+                            }`}
+                          />
+                          <span>
+                            {qrStatus === 'CREATING' && 'Initializing QR session...'}
+                            {qrStatus === 'WAITING' && 'Waiting for phone QR scan... (Payment gated until scanned)'}
+                            {qrStatus === 'SCANNED' && 'QR Scanned on Phone! Waiting for amount confirmation on phone...'}
+                            {qrStatus === 'EXPIRED' && 'QR expired — click Refresh QR below.'}
                           </span>
-                        ))}
+                        </div>
+
+                        {qrScanUrl && (
+                          <div className="flex items-center justify-between gap-2 bg-white border border-[#EAE1D3] rounded-full px-3.5 py-2 text-[10px]">
+                            <span className="font-mono text-[#6E655D] truncate">{qrScanUrl}</span>
+                            <button
+                              type="button"
+                              onClick={() => initQrSession()}
+                              className="shrink-0 font-bold text-orange-600 hover:underline cursor-pointer"
+                            >
+                              New QR
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleExecutePayment()}
-                      className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                    >
-                      <QrCode className="w-3.5 h-3.5" />
-                      <span>Simulate QR Scan &amp; Pay ₹{Number(amount || 0).toLocaleString('en-IN')}</span>
-                    </button>
-
-                    <div className="pt-2">
-                      <label className="text-[11px] text-slate-500 font-medium block mb-1">Or enter your UPI ID (VPA):</label>
-                      <input
-                        type="text"
-                        value={vpa}
-                        onChange={(e) => setVpa(e.target.value)}
-                        placeholder="yourname@okhdfcbank"
-                        className="w-full text-xs px-3 py-1.5 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900"
-                      />
-                    </div>
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -499,14 +685,20 @@ export const RealisticPaymentModal: React.FC<RealisticPaymentModalProps> = ({
                 >
                   Cancel
                 </button>
-                <button
-                  type="button"
-                  onClick={handleExecutePayment}
-                  className="px-5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
-                >
-                  <span>Pay ₹{Number(amount || 0).toLocaleString('en-IN')}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                {method === 'UPI' ? (
+                  <span className="px-4 py-2 text-xs font-bold text-orange-700 bg-[#FFF4EB] border border-orange-200 rounded-full">
+                    Complete payment on phone after QR scan
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleExecutePayment}
+                    className="ff-btn-primary px-5 py-2 text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Pay ₹{Number(amount || 0).toLocaleString('en-IN')}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { Pagination } from '../../components/Pagination';
 import {
   BellRing,
   AlertTriangle,
@@ -17,6 +18,10 @@ export const Reminders: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'overdue' | 'upcoming'>('all');
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [dispatching, setDispatching] = useState(false);
+  const [page, setPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const pageLimit = 8;
+  const historyLimit = 5;
 
   const { data: reminders = [], isLoading, refetch } = useQuery({
     queryKey: ['pendingFeeReminders', filter],
@@ -60,6 +65,13 @@ export const Reminders: React.FC = () => {
   };
 
   const overdueCount = reminders.filter((r: any) => r.isOverdue).length;
+  const totalPages = Math.max(1, Math.ceil(reminders.length / pageLimit));
+  const safePage = Math.min(page, totalPages);
+  const paginatedReminders = reminders.slice((safePage - 1) * pageLimit, safePage * pageLimit);
+
+  const historyTotalPages = Math.max(1, Math.ceil(history.length / historyLimit));
+  const safeHistoryPage = Math.min(historyPage, historyTotalPages);
+  const paginatedHistory = history.slice((safeHistoryPage - 1) * historyLimit, safeHistoryPage * historyLimit);
 
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
@@ -94,11 +106,14 @@ export const Reminders: React.FC = () => {
         {(['all', 'overdue', 'upcoming'] as const).map((t) => (
           <button
             key={t}
-            onClick={() => setFilter(t)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
+            onClick={() => {
+              setFilter(t);
+              setPage(1);
+            }}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition-colors cursor-pointer ${
               filter === t
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
+                ? 'bg-[#121110] text-white'
+                : 'text-[#575049] hover:bg-[#F3ECE1]'
             }`}
           >
             {t === 'all' ? 'All Pending' : t === 'overdue' ? `Overdue (${overdueCount})` : 'Upcoming Dues'}
@@ -134,7 +149,7 @@ export const Reminders: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                reminders.map((r: any) => (
+                paginatedReminders.map((r: any) => (
                   <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4">
                       <p className="font-bold text-slate-900">{r.studentName}</p>
@@ -189,10 +204,18 @@ export const Reminders: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={reminders.length}
+          limit={pageLimit}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Reminder Dispatch Logs History */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-6 pb-4">
         <h3 className="text-base font-bold text-slate-900 mb-1">Recent Reminder Logs</h3>
         <p className="text-xs text-slate-500 mb-4">Official notices generated and dispatched</p>
 
@@ -200,7 +223,7 @@ export const Reminders: React.FC = () => {
           {history.length === 0 ? (
             <p className="text-xs text-slate-400">No reminder notices dispatched yet.</p>
           ) : (
-            history.slice(0, 5).map((log: any) => (
+            paginatedHistory.map((log: any) => (
               <div
                 key={log.id}
                 className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs"
@@ -229,6 +252,14 @@ export const Reminders: React.FC = () => {
             ))
           )}
         </div>
+        </div>
+        <Pagination
+          currentPage={safeHistoryPage}
+          totalPages={historyTotalPages}
+          totalItems={history.length}
+          limit={historyLimit}
+          onPageChange={setHistoryPage}
+        />
       </div>
     </div>
   );

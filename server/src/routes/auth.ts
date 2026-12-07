@@ -300,7 +300,7 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
         const semStart = new Date(today);
         semStart.setMonth(semStart.getMonth() + (sem - 1) * 6);
         const inst2Due = new Date(semStart);
-        inst2Due.setMonth(inst2Due.getMonth() + 2);
+        inst2Due.setMonth(inst2Due.getMonth() + 3);
 
         const inst1Amount = Math.round(semFeeAmount * 0.6);
         const inst2Amount = Math.round(semFeeAmount * 0.4);

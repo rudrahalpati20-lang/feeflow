@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { generateReceiptPdfBuffer } from './receiptGenerator.js';
 
 const SENDGRID_API_KEY = process.env.SENDGRID_API_KEY || '';
 const SENDGRID_FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL || 'gepic3287@gmail.com';
@@ -12,6 +13,12 @@ export interface SendEmailOptions {
   studentId?: string;
   type: 'PAYMENT_RECEIPT' | 'FEE_REMINDER' | 'AI_SUPPORT_AUTOREPLY' | 'TICKET_NOTICE';
   hasAttachment?: boolean;
+  attachments?: Array<{
+    content: string;
+    filename: string;
+    type: string;
+    disposition?: 'attachment' | 'inline';
+  }>;
 }
 
 export async function sendEmail({
@@ -22,11 +29,12 @@ export async function sendEmail({
   studentId,
   type,
   hasAttachment = false,
+  attachments,
 }: SendEmailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     console.log(`📧 Dispatching SendGrid email to ${to} [Type: ${type}, Subject: "${subject}"]`);
 
-    const payload = {
+    const payload: Record<string, any> = {
       personalizations: [
         {
           to: [{ email: to.trim() }],
@@ -44,6 +52,15 @@ export async function sendEmail({
         },
       ],
     };
+
+    if (attachments && attachments.length > 0) {
+      payload.attachments = attachments.map((a) => ({
+        content: a.content,
+        filename: a.filename,
+        type: a.type,
+        disposition: a.disposition || 'attachment',
+      }));
+    }
 
     const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
       method: 'POST',
@@ -113,44 +130,94 @@ export async function sendEmail({
   }
 }
 
-// 1. Payment Receipt Email
+// 1. Payment Receipt Email (with Official Stamped PDF Attachment)
 export async function sendPaymentReceiptEmail(params: {
   studentEmail: string;
   studentName: string;
   rollNumber: string;
+  admissionNumber?: string;
+  courseName?: string;
+  currentSemester?: number;
+  phone?: string;
+  guardianName?: string;
   receiptNumber: string;
   amountPaid: number;
   paymentMethod: string;
   transactionRef: string;
   balanceRemaining: number;
+  totalAgreedFee?: number;
+  totalPaidFee?: number;
+  recordedBy?: string;
+  issuedAt?: Date | string;
   studentId: string;
 }) {
-  const subject = `Fee Payment Acknowledgment: Receipt ${params.receiptNumber} - CampusPay`;
+  const subject = `Fee Payment Receipt ${params.receiptNumber} – CampusPay Academic ERP`;
+
+  let pdfAttachments: Array<{ content: string; filename: string; type: string; disposition: 'attachment' }> = [];
+  try {
+    const pdfBuf = await generateReceiptPdfBuffer({
+      receiptNumber: params.receiptNumber,
+      issuedAt: params.issuedAt || new Date(),
+      student: {
+        name: params.studentName,
+        rollNumber: params.rollNumber,
+        admissionNumber: params.admissionNumber || 'N/A',
+        courseName: params.courseName || 'Academic Program',
+        currentSemester: params.currentSemester || 1,
+        email: params.studentEmail,
+        phone: params.phone || 'N/A',
+        guardianName: params.guardianName || 'Parent / Guardian',
+      },
+      payment: {
+        amountPaid: params.amountPaid,
+        paymentMethod: params.paymentMethod,
+        transactionRef: params.transactionRef,
+        paymentDate: params.issuedAt || new Date(),
+        recordedBy: params.recordedBy || 'CampusPay Gateway',
+      },
+      balance: {
+        totalFee: params.totalAgreedFee ?? params.amountPaid + params.balanceRemaining,
+        totalPaid: params.totalPaidFee ?? params.amountPaid,
+        remainingBalance: params.balanceRemaining,
+      },
+    });
+    pdfAttachments = [
+      {
+        content: pdfBuf.toString('base64'),
+        filename: `${params.receiptNumber}.pdf`,
+        type: 'application/pdf',
+        disposition: 'attachment',
+      },
+    ];
+  } catch (pdfErr) {
+    console.warn('⚠️ Failed to generate PDF attachment for receipt email:', pdfErr);
+  }
+
   const html = `
     <!DOCTYPE html>
     <html>
     <head><meta charset="utf-8"></head>
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
       <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-        <div style="background-color: #0f172a; padding: 24px; color: #ffffff;">
+        <div style="background: linear-gradient(90deg, #312e81, #4f46e5); padding: 24px; color: #ffffff;">
           <h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.5px;">CampusPay Academic ERP</h1>
-          <p style="margin: 4px 0 0 0; font-size: 13px; color: #94a3b8;">Official Fee Collection & Receipt Acknowledgment</p>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #c7d2fe;">Official Fee Collection & PDF Receipt Acknowledgment</p>
         </div>
         
         <div style="padding: 24px;">
           <div style="display: inline-block; padding: 4px 12px; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9999px; color: #065f46; font-size: 12px; font-weight: 600; margin-bottom: 16px;">
-            Payment Completed Successfully
+            Payment Completed • Official PDF Receipt Attached
           </div>
           
           <h2 style="font-size: 18px; margin: 0 0 8px 0; color: #0f172a;">Dear ${params.studentName},</h2>
           <p style="font-size: 14px; line-height: 1.5; color: #475569; margin: 0 0 20px 0;">
-            We acknowledge receipt of your fee payment of <strong>INR ${params.amountPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>. Your electronic receipt has been generated and filed in your student dossier.
+            We acknowledge receipt of your fee payment of <strong>INR ${params.amountPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>. Your official stamped PDF receipt (<strong>${params.receiptNumber}.pdf</strong>) is attached directly to this email.
           </p>
 
           <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 24px;">
             <tr style="border-bottom: 1px solid #f1f5f9;">
               <td style="padding: 10px 0; color: #64748b;">Receipt Number:</td>
-              <td style="padding: 10px 0; font-weight: 700; color: #0f172a; text-align: right; font-family: monospace;">${params.receiptNumber}</td>
+              <td style="padding: 10px 0; font-weight: 700; color: #4338ca; text-align: right; font-family: monospace;">${params.receiptNumber}</td>
             </tr>
             <tr style="border-bottom: 1px solid #f1f5f9;">
               <td style="padding: 10px 0; color: #64748b;">Roll Number:</td>
@@ -174,9 +241,9 @@ export async function sendPaymentReceiptEmail(params: {
             </tr>
           </table>
 
-          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 20px; font-size: 12px; color: #64748b;">
-            <p style="margin: 0 0 6px 0; font-weight: 600; color: #334155;">Important Instructions:</p>
-            <p style="margin: 0;">You can log in to your student portal at any time to download or print your official stamped PDF receipt for exam hall ticket clearance.</p>
+          <div style="background-color: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 16px; margin-bottom: 20px; font-size: 12px; color: #3730a3;">
+            <p style="margin: 0 0 6px 0; font-weight: 700;">Important Instructions:</p>
+            <p style="margin: 0;">Please keep the attached PDF receipt (<strong>${params.receiptNumber}.pdf</strong>) for your records, exam hall-ticket clearance, and scholarship verification.</p>
           </div>
 
           <p style="font-size: 12px; color: #94a3b8; margin: 0; text-align: center;">
@@ -195,6 +262,8 @@ export async function sendPaymentReceiptEmail(params: {
     text: `Fee Payment Acknowledgment: Received INR ${params.amountPaid} for ${params.studentName} (Receipt: ${params.receiptNumber}). Remaining balance: INR ${params.balanceRemaining}.`,
     studentId: params.studentId,
     type: 'PAYMENT_RECEIPT',
+    hasAttachment: pdfAttachments.length > 0,
+    attachments: pdfAttachments,
   });
 }
 
