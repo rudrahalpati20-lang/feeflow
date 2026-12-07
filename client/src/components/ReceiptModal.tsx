@@ -175,12 +175,29 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ receipt, onClose }) 
             </div>
           </div>
 
-          {/* Footer Seals & Verification */}
-          <div className="border-t border-slate-200 pt-6 flex justify-between items-end text-[11px] text-slate-500">
-            <div>
-              <p className="font-semibold text-slate-700">Verified Electronic Receipt</p>
-              <p>Valid without physical signature under IT Act 2000.</p>
-              <p className="mt-1 text-[10px] text-slate-400">Recorded By: {receipt.payment?.recordedBy || 'Accounts Officer'}</p>
+          {/* Footer Seals & QR Verification */}
+          <div className="border-t border-slate-200 pt-6 flex flex-wrap justify-between items-end gap-4 text-[11px] text-slate-500">
+            <div className="flex items-center gap-3">
+              <a
+                href={`/verify/receipt/${receipt.receiptNumber}`}
+                target="_blank"
+                rel="noreferrer"
+                title="Scan or click to verify authentic receipt"
+                className="shrink-0 bg-white border border-slate-200 p-1 rounded-lg"
+              >
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(
+                    `${window.location.origin}/verify/receipt/${receipt.receiptNumber}`
+                  )}`}
+                  alt="Receipt QR Verify"
+                  className="w-14 h-14"
+                />
+              </a>
+              <div>
+                <p className="font-semibold text-slate-700">QR-Verified Electronic Receipt</p>
+                <p>Valid without physical signature under IT Act 2000.</p>
+                <p className="mt-1 text-[10px] text-slate-400">Recorded By: {receipt.payment?.recordedBy || 'Accounts Officer'}</p>
+              </div>
             </div>
             <div className="text-center">
               <div className="w-32 border-b border-slate-400 mb-1" />

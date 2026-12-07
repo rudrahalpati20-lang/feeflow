@@ -121,4 +121,21 @@ test.describe('FeeFlow – Smart Fee Management System E2E Suite', () => {
     await expect(page.getByText('Student Email Enquiries')).toBeVisible();
   });
 
+  test('7. Non-Email AI Finance CFO, Risk Radar, Audit CSV & Student Smart EMI', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByText('Principal / Super Admin').click();
+    await page.locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/.*admin\/dashboard/);
+
+    // Verify AI CFO strip on Dashboard
+    await expect(page.getByText('AI Finance CFO & Defaulter Predictor')).toBeVisible();
+
+    // Navigate to AI Finance & EMI Desk
+    await page.getByRole('link', { name: /AI Finance & EMI/ }).click();
+    await expect(page).toHaveURL(/.*admin\/ai-finance/);
+    await expect(page.getByText('30-Day AI Cashflow Forecast')).toBeVisible();
+    await expect(page.getByText('AI Defaulter Risk Radar & Scholarship Waivers')).toBeVisible();
+    await expect(page.getByText('AI Smart EMI & Fee Extension Approvals')).toBeVisible();
+  });
+
 });

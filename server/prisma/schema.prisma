@@ -122,18 +122,21 @@ model Student {
   guardianPhone    String
   guardianRelation String?           @default("Parent")
   address          String?
-  status           String            @default("ACTIVE") // ACTIVE, INACTIVE, GRADUATED
-  totalAgreedFee   Float             @default(0)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  status             String            @default("ACTIVE") // ACTIVE, INACTIVE, GRADUATED
+  totalAgreedFee     Float             @default(0)
+  scholarshipAmount  Float             @default(0)
+  scholarshipNote    String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
-  user             User?
-  installments     FeeInstallment[]
-  payments         Payment[]
-  receipts         Receipt[]
-  reminders        FeeReminder[]
-  emailLogs        EmailNotification[]
-  supportTickets   SupportTicket[]
+  user               User?
+  installments       FeeInstallment[]
+  payments           Payment[]
+  receipts           Receipt[]
+  reminders          FeeReminder[]
+  emailLogs          EmailNotification[]
+  supportTickets     SupportTicket[]
+  feeExtensionReqs   FeeExtensionRequest[]
 }
 
 model FeeInstallment {
@@ -234,4 +237,20 @@ model SupportTicket {
   adminNotes     String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+}
+
+model FeeExtensionRequest {
+  id               String   @id @default(uuid())
+  requestNumber    String   @unique // e.g. "CP-EMI-2026-0001"
+  studentId        String
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reason           String
+  requestedParts   Int      @default(2)
+  aiRecommendation String
+  aiTrustScore     Int      @default(75)
+  aiSuggestedPlan  String   // JSON array of { title, amount, dueDate }
+  status           String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewedBy       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }

@@ -17,6 +17,11 @@ import {
   CheckCircle2,
   HelpCircle,
   Mail,
+  Sparkles,
+  BrainCircuit,
+  TrendingUp,
+  ArrowRight,
+  Send,
 } from 'lucide-react';
 import {
   BarChart,
@@ -35,11 +40,29 @@ import {
 export const AdminDashboard: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
+  const [cfoQuery, setCfoQuery] = useState('');
+  const [cfoAnswer, setCfoAnswer] = useState<string | null>(null);
+  const [cfoLoading, setCfoLoading] = useState(false);
 
   const { data: stats, isLoading, refetch } = useQuery({
     queryKey: ['adminDashboardStats'],
     queryFn: () => api.getStats(),
   });
+
+  const { data: riskData } = useQuery({
+    queryKey: ['financeRiskInsights'],
+    queryFn: () => api.getFinanceRiskInsights(),
+  });
+
+  const handleQuickCfo = async (q: string) => {
+    if (!q.trim()) return;
+    setCfoLoading(true);
+    try {
+      const res = await api.askCfoCopilot(q.trim());
+      setCfoAnswer(res.answer);
+    } catch {}
+    setCfoLoading(false);
+  };
 
   const COLORS = ['#0f172a', '#475569', '#94a3b8', '#cbd5e1'];
 
@@ -130,6 +153,72 @@ export const AdminDashboard: React.FC = () => {
           iconColor="text-rose-700"
           trend={{ value: 'Urgent', isPositive: false, label: 'past due dates' }}
         />
+      </div>
+
+      {/* AI Finance CFO Copilot & Risk Radar Strip */}
+      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white rounded-3xl p-5 sm:p-6 shadow-md border border-slate-800 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+              <BrainCircuit className="w-5 h-5 text-emerald-400" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-black tracking-tight">AI Finance CFO &amp; Defaulter Predictor</h3>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                  30-Day Forecast: ₹{(riskData?.summary?.forecast30Day || 0).toLocaleString('en-IN')}
+                </span>
+                {(riskData?.summary?.highRiskCount || 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">
+                    {riskData.summary.highRiskCount} High-Risk
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Ask any fee analytics question directly on live ledger data, or inspect AI risk scores &amp; Smart EMI splits
+              </p>
+            </div>
+          </div>
+
+          <Link
+            to="/admin/ai-finance"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-900 hover:bg-slate-100 rounded-xl text-xs font-bold shrink-0 self-start lg:self-auto transition-colors"
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Open AI Risk Radar</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleQuickCfo(cfoQuery);
+          }}
+          className="flex flex-col sm:flex-row gap-2"
+        >
+          <input
+            type="text"
+            value={cfoQuery}
+            onChange={(e) => setCfoQuery(e.target.value)}
+            placeholder="Ask AI CFO e.g. 'Which course has the highest overdue fees?'"
+            className="flex-1 px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+          />
+          <button
+            type="submit"
+            disabled={cfoLoading || !cfoQuery.trim()}
+            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black rounded-xl text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{cfoLoading ? 'Analyzing...' : 'Ask AI CFO'}</span>
+          </button>
+        </form>
+
+        {cfoAnswer && (
+          <div className="bg-white/10 border border-white/15 rounded-2xl p-4 text-xs text-slate-100 leading-relaxed whitespace-pre-line">
+            {cfoAnswer}
+          </div>
+        )}
       </div>
 
       {/* Analytics Charts Grid */}

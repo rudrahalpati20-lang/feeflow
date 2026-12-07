@@ -26,6 +26,7 @@ import reminderRoutes from './routes/reminders.js';
 import aiRoutes from './routes/ai.js';
 import notificationRoutes from './routes/notifications.js';
 import enquiryRoutes from './routes/enquiries.js';
+import financeAiRoutes from './routes/financeAi.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { startGmailListener } from './utils/gmailListener.js';
 import { toNodeHandler } from 'better-auth/node';
@@ -74,6 +75,7 @@ app.use('/api/reminders', reminderRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/enquiries', enquiryRoutes);
+app.use('/api/finance-ai', financeAiRoutes);
 
 // Static client assets serving
 const clientDistPath = fs.existsSync(path.resolve(process.cwd(), 'client/dist'))

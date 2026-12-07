@@ -19,6 +19,7 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Notifications } from './pages/Notifications';
 import { MobileGmailSimulator } from './pages/MobileGmailSimulator';
+import { VerifyReceipt } from './pages/VerifyReceipt';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/Dashboard';
@@ -29,6 +30,7 @@ import { Payments } from './pages/admin/Payments';
 import { Receipts } from './pages/admin/Receipts';
 import { Reminders } from './pages/admin/Reminders';
 import { StudentEnquiries } from './pages/admin/StudentEnquiries';
+import { AdminFinanceAI } from './pages/admin/AdminFinanceAI';
 
 // Student Pages
 import { StudentDashboard } from './pages/student/StudentDashboard';
@@ -109,10 +111,12 @@ export const App: React.FC = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/mobile-email" element={<MobileGmailSimulator />} />
+            <Route path="/verify/receipt/:receiptNumber" element={<VerifyReceipt />} />
 
             {/* Admin & Staff Routes */}
             <Route element={<ProtectedLayout allowedRole="ADMIN" />}>
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/admin/ai-finance" element={<AdminFinanceAI />} />
               <Route path="/admin/students" element={<Students />} />
               <Route path="/admin/students/:id" element={<StudentDetail />} />
               <Route path="/admin/fee-structures" element={<FeeStructures />} />

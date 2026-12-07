@@ -119,4 +119,19 @@ export const api = {
     attachReceipt: boolean;
     receiptId?: string;
   }) => apiFetch<any>('/enquiries/send', { method: 'POST', body: JSON.stringify(data) }),
+
+  // Non-Email AI Finance & Fee Pro Features
+  verifyReceiptPublic: (receiptNumber: string) =>
+    apiFetch<any>(`/finance-ai/verify-receipt/${encodeURIComponent(receiptNumber)}`),
+  getFinanceRiskInsights: () => apiFetch<any>('/finance-ai/risk-insights'),
+  askCfoCopilot: (question: string) =>
+    apiFetch<any>('/finance-ai/cfo-copilot', { method: 'POST', body: JSON.stringify({ question }) }),
+  getEmiRequests: () => apiFetch<any[]>('/finance-ai/emi-requests'),
+  createEmiRequest: (data: { reason: string; requestedParts: number }) =>
+    apiFetch<any>('/finance-ai/emi-requests', { method: 'POST', body: JSON.stringify(data) }),
+  reviewEmiRequest: (id: string, status: 'APPROVED' | 'REJECTED') =>
+    apiFetch<any>(`/finance-ai/emi-requests/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  applyConcession: (data: { studentId: string; amount: number; note: string }) =>
+    apiFetch<any>('/finance-ai/concession', { method: 'POST', body: JSON.stringify(data) }),
+  getAuditCsvUrl: () => '/api/finance-ai/export-csv',
 };

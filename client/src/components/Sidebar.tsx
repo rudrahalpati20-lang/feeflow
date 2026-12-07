@@ -14,6 +14,7 @@ import {
   Bot,
   Mail,
   X,
+  BrainCircuit,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -35,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
 
   const adminNav = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'AI Finance & EMI', path: '/admin/ai-finance', icon: BrainCircuit, badge: 'AI' },
     { name: 'Students Directory', path: '/admin/students', icon: Users },
     { name: 'Fee Structures', path: '/admin/fee-structures', icon: Layers },
     { name: 'Payment Ledger', path: '/admin/payments', icon: CreditCard },
